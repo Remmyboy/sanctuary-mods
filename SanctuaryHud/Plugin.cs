@@ -439,10 +439,6 @@ namespace SanctuaryHud
             BuildStrip.Tick(ui);
             TierTabs.Tick(ui && !BuildStrip.Active);
             BottomDock.End();
-            // The domain map is per match: the sprite registry reloads with
-            // each one, so it is dropped between matches and rebuilt.
-            if (InMatch) UnitDomains.Tick();
-            else UnitDomains.Reset();
         }
 
         // ---- economy smoothing --------------------------------------------
