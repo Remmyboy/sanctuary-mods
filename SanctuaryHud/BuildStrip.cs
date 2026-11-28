@@ -209,13 +209,64 @@ namespace SanctuaryHud
             // A build option under the mouse turns the unit card into a
             // build card: cost and time for that template.
             var hovered = UnitTile.Hovered;
-            string template = null;
-            if (hovered != null && hovered.Source != null && IsOption(hovered.Source))
+            var source = hovered != null && hovered.Source != null && IsOption(hovered.Source) ? hovered.Source : null;
+            InfoCard.SetHover(TemplateOf(source));
+        }
+
+        // ---- which unit a build option stands for -----------------------------
+
+        // The game's construction panel keeps a Lua record per button it adds
+        // (ButtonList.buttons): its element id, which is the button's
+        // GameObject instance id, and the payload with the template id it
+        // builds. Asked when the mouse comes onto an option, and again every
+        // half second while it stays (the panel rebuilds its pooled buttons
+        // when the selection or tier changes under it).
+        private const string OptionTemplateChunk =
+            "__SdbOptionTp = '' " +
+            "local ok, err = pcall(function() " +
+            "  local list = Panels.ConstructionPanel.constructionButtons.buttons " +
+            "  for _, b in ipairs(list) do " +
+            "    if b.buttonID and b.buttonID.id == {0} then " +
+            "      __SdbOptionTp = tostring(b.payload and b.payload.tpId or '') " +
+            "      return " +
+            "    end " +
+            "  end " +
+            "end) " +
+            "if not ok then __SdbOptionErr = tostring(err) end";
+
+        private static UnitButtonElement _hoverSource;
+        private static string _hoverTemplate;
+        private static float _hoverRecheck;
+        private static bool _templateLogged;
+
+        private static string TemplateOf(UnitButtonElement source)
+        {
+            if (source == null)
             {
-                var portrait = hovered.Source.portraitImage != null ? hovered.Source.portraitImage.overrideSprite : null;
-                template = UnitDomains.TemplateOf(portrait);
+                _hoverSource = null;
+                _hoverTemplate = null;
+                return null;
             }
-            InfoCard.SetHover(template);
+            if (source == _hoverSource && Time.realtimeSinceStartup < _hoverRecheck) return _hoverTemplate;
+            _hoverSource = source;
+            _hoverRecheck = Time.realtimeSinceStartup + 0.5f;
+            _hoverTemplate = null;
+            var id = source.gameObject.GetInstanceID().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!RunLua(string.Format(OptionTemplateChunk, id))) return null;
+            var err = GetLuaGlobal("__SdbOptionErr");
+            if (!string.IsNullOrEmpty(err))
+            {
+                RunLua("__SdbOptionErr = nil");
+                if (!_templateLogged)
+                {
+                    _templateLogged = true;
+                    _log?.LogWarning($"Build card: could not ask the construction panel which unit an option builds (logged once): {err}");
+                }
+                return null;
+            }
+            var tp = GetLuaGlobal("__SdbOptionTp");
+            _hoverTemplate = string.IsNullOrEmpty(tp) ? null : tp;
+            return _hoverTemplate;
         }
 
         private static bool IsOption(UnitButtonElement element)

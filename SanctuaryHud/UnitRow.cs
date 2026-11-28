@@ -52,11 +52,13 @@ namespace SanctuaryHud
                     // hotkey: SetText never writes '?' (it hides the label
                     // instead), so the text is whatever the pooled button last
                     // held, and the fresh ones' prefab text would drop them.
+                    // That flag (the template's DEMO_UI_ONLY tag) is the
+                    // game's own word for it, and the only test here. Not
+                    // the art: a real option whose portrait isn't in the
+                    // game's icon bundle yet wears the prefab's default
+                    // picture too (the EDA and Chosen transports in build
+                    // 26907462), and the game's panel still offers it.
                     if (!element.emitClickEvents) continue;
-                    // ...and one with no art of its own wears the prefab's
-                    // default portrait, which is the "coming soon" picture.
-                    if (element.portraitImage != null && element.defaultPortrait != null &&
-                        element.portraitImage.overrideSprite == element.defaultPortrait) continue;
                 }
                 row.Add(new Entry { Element = element });
             }
