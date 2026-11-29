@@ -45,11 +45,11 @@ mod builds to `<name>.dll`, and the project link is its source.
 | [SanctuaryHud](SanctuaryHud/) | [**0.21.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/SanctuaryHud-0.21.3) | The mini-map the game doesn't have; economy strip in the game's own style, optionally replacing the built-in panel; SanctuaryUI: the orders row, unit and build card, selection row and build strip docked into one panel in place of the game's bottom panels, all built on the game's own UI canvas; commander widget and alerts; reclaim values and build countdowns over the map; post-game match stats with a FAF-style score and a QUIT button; factory rally points shown, waypoints you can drag, delete and select by, and a factory queue you reorder by dragging; an engineer queue you edit like a factory's, and engineers that keep building when the unit they assist dies or moves on; lobby map list search and filters by players, size and custom maps; every panel resizable by its corner grip |
 | [IdleEngineers](IdleEngineers/) | [**0.7.4**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/IdleEngineers-0.7.4) | Idle engineers and factories as clickable tiles, in the eco panels' shape, on the game's own UI canvas; resize the panel by its corner grip |
 | [EcoManager](EcoManager/) | [**0.9.4**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/EcoManager-0.9.4) | BUILD and ALLOY tile panels in FA's shape, on the game's own UI canvas: everything under construction by spend, extractors by tier; an engineer's assist starts an upgrade and holds it paused until an engineer starts building it; resize either panel by its corner grip |
-| [BuildHotkeys](BuildHotkeys/) | [**0.6.2**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildHotkeys-0.6.2) | One hotkey per *role*, same key every faction, cycling by tier; pause and repeat-build keys; extractor placement that snaps at screen size; any of the game's own hotkeys moved to another key |
+| [BuildHotkeys](BuildHotkeys/) | [**0.7.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildHotkeys-0.7.0) | One hotkey per *role*, same key every faction, cycling by tier; pause and repeat-build keys; extractor placement that snaps at screen size; any of the game's own hotkeys moved to another key; with BuildSpacing, its spacing on keys or the mouse's side buttons |
 | [LadderReporter](LadderReporter/) | [**0.6.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/LadderReporter-0.6.3) | Reports ranked results; queues for the ladder from the game and launches matchmade games; uploads the match's stats and replay to its SanctuaryDB page and streams your games live to sanctuarydb.net/live if you opt in |
 | [ReplayManager](ReplayManager/) | [**0.5.4**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ReplayManager-0.5.4) | Watch the game's replays fog-free from any seat, with every economy in a table you can sort by any column |
 | [CameraUtilities](CameraUtilities/) | [**0.2.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/CameraUtilities-0.2.3) | Switches off icons, range rings, order lines and the UI, and unlocks how far out units are drawn, for cinematics |
-| [BuildSpacing](BuildSpacing/) | [**0.2.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildSpacing-0.2.1) | Shift + scroll while placing a building spaces out the line you drag, a tile per notch, remembered for every building; warns when power generators and other buildings that explode are closer than their blast reaches |
+| [BuildSpacing](BuildSpacing/) | [**0.3.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildSpacing-0.3.0) | Shift + scroll (or keys, with BuildHotkeys) while placing a building spaces out the line you drag, a tile per notch, remembered for every building; warns when power generators and other buildings that explode are closer than their blast reaches |
 | [ModManager](ModManager/) | [**0.17.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ModManager-0.17.1) | Mods page in the menu's side bar and on F8 in a match: mod toggles, one-click updates from the menu, settings (switches, sliders, text) with their descriptions on hover; the lobby's Mods panel where the host picks gameplay mods |
 | [ZoneControl](ZoneControl/) | [**0.5.2**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ZoneControl-0.5.2) | Gameplay mod: Supreme Commander's Zone Control on the converted Zone Control for FAF 8P V2 map. No commanders and no building; every zone you hold sends you units, and kills buy levels, heroes, artillery and upgrades |
 | [PhantomX](PhantomX/) | [**0.2.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/PhantomX-0.2.3) | Gameplay mod: Supreme Commander's Phantom-X. Everyone starts allied until secret phantoms are chosen and fed a share of everyone's income; paladins, marks, timed reveals and the phantom war, all on an in-game panel |
@@ -1272,6 +1272,24 @@ value to 0 to use the floor alone. The hook is the same search as the
 game's, swapped in on the module table so the game's own callers reach it,
 and put back on unload.
 
+### Build spacing keys
+
+With [BuildSpacing](#buildspacing) 0.3.0 or later running, a **Build
+spacing** section turns up on this mod's page (and goes again when
+BuildSpacing is switched off):
+
+- `WheelModifier` (Shift): what to hold while scrolling to change the
+  spacing instead of zooming. Ctrl, Alt, or Off to leave the wheel to zoom.
+- `MoreSpacingKey` (ForwardButton) and `LessSpacingKey` (BackButton): a tile
+  more or less per press while a building is picked to place. Any key in the
+  game's format, or `ForwardButton` / `BackButton` for the mouse's side
+  buttons. Shift and Alt can be held on top, so a queued Shift drag still
+  takes them. Outside build mode the key does whatever it did before.
+
+The game never passes the side buttons to its Lua input, so those are read
+by the mod and sent in; keyboard keys go into the Construction group like
+the build keys.
+
 ## LadderReporter
 
 Reports ranked 1v1 results to the [SanctuaryDB ladder](https://www.sanctuarydb.net/ladder)
@@ -1644,7 +1662,10 @@ Spaces out buildings you drag in a line. With a building picked to place,
 **Shift + scroll up** leaves one more empty tile between each building and
 the next, and **Shift + scroll down** takes one away, back to the game's own
 touching rows at 0. A small label by the cursor says what the spacing now is.
-Plain scroll still zooms the camera.
+Plain scroll still zooms the camera. With [BuildHotkeys](#build-spacing-keys)
+on as well, its Build spacing section moves the wheel to Ctrl or Alt (or
+off) and puts the steps on keys; by default the mouse's forward and back
+side buttons.
 
 The spacing is one number for every building and every engineer, and it is
 kept between matches (the `Spacing` setting on the Mods page, 0 to 20).

@@ -8,4 +8,13 @@
     <Compile Include="..\shared\**\*.cs" Link="shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The mouse's side buttons for Build Spacing's keys: the game's own
+         input never passes them to Lua, so they are read here (SpacingKeys.cs). -->
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(GamePath)\Sanctuary_Data\Managed\Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
 </Project>

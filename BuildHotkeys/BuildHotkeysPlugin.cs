@@ -31,8 +31,8 @@ namespace SanctuaryHud
     // panel's own click handler — so it takes the same observer check, the
     // same local prediction and the same host-validated command that clicking
     // the button does.
-    [BepInPlugin("com.sanctuarydb.buildhotkeys", "Build Hotkeys", "0.6.2")]
-    public class BuildHotkeysPlugin : BaseUnityPlugin
+    [BepInPlugin("com.sanctuarydb.buildhotkeys", "Build Hotkeys", "0.7.0")]
+    public partial class BuildHotkeysPlugin : BaseUnityPlugin
     {
         private readonly Dictionary<string, ConfigEntry<string>> _cfgKeys =
             new Dictionary<string, ConfigEntry<string>>();
@@ -219,6 +219,11 @@ namespace SanctuaryHud
                 "Overlay's distance from the top of the screen, in 1080p-logical pixels, sitting just clear of " +
                 "the build panel. It is always centred horizontally.");
 
+            // Build Spacing's keys (SpacingKeys.cs) come last, and only while it
+            // runs; bound here already when it started first.
+            _spacingRunning = SpacingRunning();
+            if (_spacingRunning) BindSpacing();
+
             Config.SettingChanged += OnSettingChanged;
             Config.ConfigReloaded += OnConfigReloaded;
 
@@ -373,6 +378,7 @@ namespace SanctuaryHud
             PushSnap();
             PushMenuOpen();
             ReleaseStuckModifiers();
+            TickSpacing();
 
             // The overlay has to keep up with keypresses, so it polls far more
             // often than the once-a-second install upkeep below. Both are a
@@ -599,7 +605,7 @@ namespace SanctuaryHud
         /// "Shift-Ctrl-S" typed by a user has to become "Ctrl-Shift-S" or the
         /// lookup would never match.
         private bool TryBindings(string raw, string roleName, out string roleKey, out List<Binding> bindings,
-            bool mouse = false, bool quiet = false)
+            bool mouse = false, bool quiet = false, bool side = false)
         {
             roleKey = null;
             bindings = null;
@@ -626,6 +632,7 @@ namespace SanctuaryHud
             // Case-correct the base key so 'ctrl-g' works as well as 'Ctrl-G'.
             var baseKey = parts[parts.Length - 1];
             var match = ValidKeys.Concat(mouse ? MouseKeys : Enumerable.Empty<string>())
+                .Concat(side ? SideButtons : Enumerable.Empty<string>())
                 .FirstOrDefault(k => string.Equals(k, baseKey, StringComparison.OrdinalIgnoreCase));
             if (match == null)
             {
@@ -703,6 +710,8 @@ namespace SanctuaryHud
                 && TryBindings(_cfgSameTypesKey.Value, "SelectSameTypesKey", out var canonicalSame, out _))
                 sameKey = canonicalSame;
 
+            SpacingForChunk(out var spacingEntries, out var spacingWheel);
+
             // Only actions moved off their defaults go over; the rest are left
             // exactly as the game loaded them.
             var remapEntries = new List<string>();
@@ -720,7 +729,8 @@ namespace SanctuaryHud
             // hotkeys, so a remap of one this version doesn't know about
             // has to go through it to be found.
             if (roleEntries.Count == 0 && cancelKey.Length == 0 && menuKey.Length == 0 && repeatKey.Length == 0
-                && sameKey.Length == 0 && remapEntries.Count == 0 && _discovered)
+                && sameKey.Length == 0 && remapEntries.Count == 0 && spacingEntries.Count == 0
+                && _sideKeys.Count == 0 && (spacingWheel == "nil" || spacingWheel == "'Shift'") && _discovered)
             {
                 Logger.LogWarning("Build hotkeys: nothing bound — every role's key is blank or invalid.");
                 _chunk = null;
@@ -740,7 +750,9 @@ namespace SanctuaryHud
                 .Replace("__REPEATKEY__", Quote(repeatKey))
                 .Replace("__MENUKEY__", Quote(menuKey))
                 .Replace("__SAMEKEY__", Quote(sameKey))
-                .Replace("__REMAPS__", string.Join(",", remapEntries.ToArray()));
+                .Replace("__REMAPS__", string.Join(",", remapEntries.ToArray()))
+                .Replace("__SPACING__", string.Join(",", spacingEntries.ToArray()))
+                .Replace("__WHEEL__", spacingWheel);
             // Same text as what is in: keep the old string, so the hook
             // doesn't even hash it again.
             if (chunk != _chunk) _chunk = chunk;
@@ -1332,6 +1344,25 @@ if not __SdbBuildHotkeys then
     end
   end
 
+  -- Build Spacing's keys (SpacingKeys.cs): a tile more or less while placing
+  -- a building, and whatever the key did before otherwise. After the build
+  -- roles and the toggles, so one of those on the same key still fires
+  -- outside build mode. The wheel's modifier is read by Build Spacing itself.
+  __BldSpcWheel = __WHEEL__
+  for _, s in ipairs({ __SPACING__ }) do
+    if BH.saved[s.hk] == nil then BH.saved[s.hk] = grp[s.hk] or BH.NIL end
+    local before = grp[s.hk]
+    grp[s.hk] = { press = function(...)
+      local sp = __BldSpc
+      if sp and sp.Step then
+        local ok, res = pcall(sp.Step, s.step)
+        if not ok then Warn('BuildHotkeys spacing: ' .. tostring(res)) elseif res then return true end
+      end
+      if before and before.press then return before.press(...) end
+      return false
+    end }
+  end
+
   -- Moving the pause menu off escape. The game's own toggle goes to the new
   -- key as it is, and escape keeps only its closing half: an open menu still
   -- shuts on escape, but a closed one no longer opens behind a stop that had
@@ -1427,6 +1458,7 @@ if __SdbBuildHotkeys then
   __SdbBuildHotkeysCount = nil
   __SdbBuildHotkeysCycle = nil
   __SdbBuildHotkeysUnstuck = nil
+  __BldSpcWheel = nil
 end";
     }
 }

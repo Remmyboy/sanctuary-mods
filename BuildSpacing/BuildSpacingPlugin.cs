@@ -29,8 +29,10 @@ namespace SanctuaryHud.BuildSpacing
     // Shift + scroll is the camera's zoom (the cameraZoom action takes any
     // modifier), which looks up cameraController.SetZoomAmount at each
     // event; the wrapper keeps the event in build mode with Shift held.
-    // Plain scroll still zooms.
-    [BepInPlugin("com.sanctuarydb.buildspacing", "Build Spacing", "0.2.1")]
+    // Plain scroll still zooms. BuildHotkeys, when it runs beside this,
+    // can move the wheel to Ctrl or Alt or turn it off (__BldSpcWheel) and
+    // put the steps on keys or the mouse's side buttons (__BldSpc.Step).
+    [BepInPlugin("com.sanctuarydb.buildspacing", "Build Spacing", "0.3.0")]
     public class BuildSpacingPlugin : BaseUnityPlugin
     {
         private const int MaxSpacing = 20;
@@ -63,7 +65,8 @@ namespace SanctuaryHud.BuildSpacing
             HudCore._log ??= Logger;
 
             _cfgEnabled = Config.Bind("General", "Enabled", true,
-                "Shift + mouse wheel while placing a building changes the gap between buildings dragged in a line.");
+                "Shift + mouse wheel while placing a building changes the gap between buildings dragged in a line. " +
+                "With Build Hotkeys on, its Build spacing settings can move this to Ctrl or Alt, or to keys or the mouse's side buttons.");
             _cfgSpacing = Config.Bind("General", "Spacing", 0,
                 new ConfigDescription(
                     "Empty tiles left between buildings dragged in a line. 0 is the game's own touching rows. Shift + scroll up " +
@@ -333,11 +336,30 @@ do
     return out
   end
 
-  -- Shift + scroll while placing: one notch, one tile. A notch is one
+  -- One tile more (+1) or less (-1) while placing a building; false, and
+  -- nothing done, outside build mode. The wheel below and BuildHotkeys'
+  -- spacing keys both come through here.
+  function S.Step(step)
+    if not BM.GetBuildMode() then return false end
+    S.spacing = math.max(0, math.min(__MAX__, S.spacing + step))
+    S.Raise(BM.GetBuildTpId())
+    return true
+  end
+
+  -- The modifier that turns the wheel into spacing while placing: Shift
+  -- unless BuildHotkeys sets __BldSpcWheel ('Shift', 'Ctrl', 'Alt', or
+  -- 'Off' for the wheel to always zoom). Read at each event, so a change
+  -- there needs no reinstall here.
+  local function wheelHeld()
+    local m = __BldSpcWheel or 'Shift'
+    if m ~= 'Shift' and m ~= 'Ctrl' and m ~= 'Alt' then return false end
+    return IS.IsRawKeyPressed(m)
+  end
+
+  -- Modifier + scroll while placing: one notch, one tile. A notch is one
   -- event; a smooth-scrolling wheel's smaller events add up to one.
   CC.SetZoomAmount = function(value, ...)
-    if type(value) == 'number' and BM.GetBuildMode()
-      and (IS.IsRawKeyPressed('LeftShift') or IS.IsRawKeyPressed('RightShift')) then
+    if type(value) == 'number' and BM.GetBuildMode() and wheelHeld() then
       if value == 0 then return end
       if (value > 0) ~= (S.acc > 0) then S.acc = 0 end
       S.acc = S.acc + value
@@ -345,8 +367,7 @@ do
       if S.acc >= __NOTCH__ then step = 1 elseif S.acc <= -__NOTCH__ then step = -1 end
       if step ~= 0 then
         S.acc = 0
-        S.spacing = math.max(0, math.min(__MAX__, S.spacing + step))
-        S.Raise(BM.GetBuildTpId())
+        S.Step(step)
       end
       return
     end
