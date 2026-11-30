@@ -192,8 +192,12 @@ thin dividers where pieces meet.
   in a TextMeshPro font, which are cloned; the clock is the HUD's. The time is the template's
   `buildTime` over the selected builders' build power — engineers assisting
   one job add up, a factory builds alone, so the strongest selected one
-  counts. `UnitCardStats` (on by default) adds a line of speed, damage per
-  second and weapon range, for a unit and for a build option alike, read
+  counts. Under it, what the build drains each second while they work on
+  it — cost over that time, as the game's own templates describe it — and
+  their build power. The figures on these lines sit in columns, alloy under
+  alloy. `UnitCardStats` (on by default) adds a line of speed, damage per
+  second and weapon range behind the HUD's own marks, in the same columns,
+  for a unit and for a build option alike, read
   from the template (so a balance mod's figures show); damage per second is
   the game's AI's own sum over the weapons. With the replacement off,
   `TidyGameUnitCard` (on by default) still hides the template id on the

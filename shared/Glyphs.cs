@@ -53,6 +53,9 @@ namespace SanctuaryHud
                 case "energy": return Energy;
                 case "time": return Clock;
                 case "power": return Hammer;
+                case "speed": return Speed;
+                case "dps": return Burst;
+                case "range": return Range;
                 default: return null;
             }
         }
@@ -278,6 +281,40 @@ namespace SanctuaryHud
             var ry = (y - x) / Mathf.Sqrt(2f);
             if (Mathf.Abs(ry) <= 0.11f && rx >= -0.72f && rx <= 0.3f) return true;
             return rx >= 0.2f && rx <= 0.6f && Mathf.Abs(ry) <= 0.42f;
+        }
+
+        /// Speed: two chevrons pointing right.
+        private static bool Speed(float x, float y) => Chevron(x, y, 0.62f) || Chevron(x, y, 0.06f);
+
+        private static bool Chevron(float x, float y, float apex)
+        {
+            if (Mathf.Abs(y) > 0.6f) return false;
+            var edge = apex - 0.75f * Mathf.Abs(y);
+            return x <= edge && x >= edge - 0.28f;
+        }
+
+        /// Damage: an eight-pointed burst.
+        private static readonly Vector2[] BurstPoints = MakeBurst(8, 0.72f, 0.34f);
+
+        private static Vector2[] MakeBurst(int points, float outer, float inner)
+        {
+            var poly = new Vector2[points * 2];
+            for (var i = 0; i < poly.Length; i++)
+                poly[i] = Polar(90f + i * 180f / points, i % 2 == 0 ? outer : inner);
+            return poly;
+        }
+
+        private static bool Burst(float x, float y) => InPolygon(x, y, BurstPoints);
+
+        /// Weapon range: a ring with a dot at its centre and a dotted radius
+        /// out to the right.
+        private static bool Range(float x, float y)
+        {
+            var r = Mathf.Sqrt(x * x + y * y);
+            if (r >= 0.6f && r <= 0.72f) return true;
+            if (r <= 0.12f) return true;
+            if (Mathf.Abs(y) > 0.07f) return false;
+            return (x >= 0.18f && x <= 0.28f) || (x >= 0.36f && x <= 0.46f) || (x >= 0.54f && x <= 0.6f);
         }
 
         private static bool Capture(float x, float y)

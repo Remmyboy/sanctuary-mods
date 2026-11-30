@@ -224,7 +224,9 @@ namespace SanctuaryHud
         private const string OptionTemplateChunk =
             "__SdbOptionTp = '' " +
             "local ok, err = pcall(function() " +
-            "  local list = Panels.ConstructionPanel.constructionButtons.buttons " +
+            // Panels is a global only inside uiManager.lua's module, not
+            // in the VM's globals: import it the way the game's own files do.
+            "  local list = Import('client/ui/panels.lua').ConstructionPanel.constructionButtons.buttons " +
             "  for _, b in ipairs(list) do " +
             "    if b.buttonID and b.buttonID.id == {0} then " +
             "      __SdbOptionTp = tostring(b.payload and b.payload.tpId or '') " +

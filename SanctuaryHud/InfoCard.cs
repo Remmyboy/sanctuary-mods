@@ -36,7 +36,8 @@ namespace SanctuaryHud
         {
             Enabled = config.Bind("BottomPanels", "UnitCard", true,
                 "Replace the game's unit information card with a plainer one drawn from the same values: name, health, shields, " +
-                "build cost, income and build power in labelled rows, figures rounded, template id left off. " +
+                "build cost, income and build power in labelled rows, figures rounded, template id left off. With a build option " +
+                "under the mouse: its total cost, how long the selected builders take and what it drains per second while they build it. " +
                 "The game's card comes back whenever the overlay is hidden or the mod is unloaded.");
             TidyBuiltIn = config.Bind("BottomPanels", "TidyGameUnitCard", true,
                 "With the game's own card kept (UnitCard off): hide the unit's template id and round its income figures.");
@@ -133,6 +134,8 @@ namespace SanctuaryHud
 
         private static string _hoverTemplate;
         private static float _hoverSeconds;
+        // The selected builders' build power; 0 when none can build it.
+        private static float _hoverPower;
         private static float _hoverRefresh;
         private static bool _queryLogged, _peekLogged, _tidyLogged;
 
@@ -153,6 +156,7 @@ namespace SanctuaryHud
         {
             _hoverRefresh = Time.realtimeSinceStartup + 1f;
             _hoverSeconds = 0f;
+            _hoverPower = 0f;
             var id = _hoverTemplate;
             if (string.IsNullOrEmpty(id) || !id.All(char.IsLetterOrDigit)) return;
             try
@@ -163,6 +167,7 @@ namespace SanctuaryHud
                 if (string.IsNullOrEmpty(raw)) return;
                 var comma = raw.IndexOf(',');
                 float.TryParse(comma >= 0 ? raw.Substring(0, comma) : raw, NumberStyles.Float, Inv, out _hoverSeconds);
+                if (comma >= 0) float.TryParse(raw.Substring(comma + 1), NumberStyles.Float, Inv, out _hoverPower);
             }
             catch (Exception e)
             {
@@ -193,7 +198,7 @@ namespace SanctuaryHud
             LogInstalls = false,
             // A new VM is a new match, whose templates a gameplay mod may
             // have changed.
-            Installed = () => _stats.Clear(),
+            Installed = () => { _stats.Clear(); _statsKey = null; },
         };
 
         // ---- a template's speed, damage and range ----------------------------------
@@ -243,21 +248,16 @@ namespace SanctuaryHud
             return stats;
         }
 
-        private static string _statsKey, _statsText;
+        private static string _statsKey;
+        private static UnitStats _statsShown;
 
-        /// The stats line's words for a template, or null when it has none
-        /// (a structure with no weapon); made again only when the template changes.
-        private static string StatsText(string id)
+        /// StatsFor the card's template, looked up again only when the
+        /// template changes (the card is filled every frame).
+        private static UnitStats CardStats(string id)
         {
-            if (id == _statsKey) return _statsText;
+            if (id == _statsKey) return _statsShown;
             _statsKey = id;
-            var s = StatsFor(id);
-            string text = null;
-            void Add(string part) => text = text == null ? part : text + "    " + part;
-            if (s.Speed > 0f) Add("SPEED " + s.Speed.ToString("0.#", Inv));
-            if (s.Dps > 0f) Add("DPS " + SanctuaryHudPlugin.Fmt(s.Dps));
-            if (s.Dps > 0f && s.Range > 0f) Add("RANGE " + s.Range.ToString("0", Inv));
-            return _statsText = text;
+            return _statsShown = StatsFor(id);
         }
 
         private const string CardChunk =
@@ -267,7 +267,12 @@ namespace SanctuaryHud
             // their build power, summed for mobile ones, the biggest of the rest.
             "BuildTime = function(id) " +
             "local ok = pcall(function() " +
-            "  local tp = __Templates.Units[id] " +
+            // The game fills the card's name and cost from the panel's
+            // hoveredTemplate (informationPanel.lua); time from the same
+            // template, so cost, time and drain are about one unit even
+            // when the strip's lookup lags a pooled button's change.
+            "  local hp = Import('client/ui/panels.lua').ConstructionPanel.hoveredTemplate " +
+            "  local tp = (type(hp) == 'table' and hp.economy) and hp or __Templates.Units[id] " +
             "  local bt = tp and tp.economy and tp.economy.buildTime or 0 " +
             "  local sel = Import('client/input/selectionSystem.lua') " +
             "  local picked = (sel.GetSelectedUnits and sel.GetSelectedUnits()) " +
@@ -279,7 +284,7 @@ namespace SanctuaryHud
             "  end " +
             "  local power = mobile > 0 and mobile or fixed " +
             "  local secs = power > 0 and bt / power or bt " +
-            "  __SdbBuildSecs = string.format('%.1f,%.1f', secs, power) " +
+            "  __SdbBuildSecs = string.format('%.3f,%.1f', secs, power) " +
             "end) " +
             "if not ok then __SdbBuildSecs = '' end " +
             "end, " +
@@ -531,6 +536,10 @@ namespace SanctuaryHud
         private const float JobTile = 80f;
         private const float MarkSize = 24f;
         private const float LineHeight = 30f;
+        // A figure's column on the cost and income lines: a mark and
+        // "−1.2K/s" fit; three of them fit beside a factory's queue.
+        private const float FigureColumn = 112f;
+        private const float FigureGap = 6f;
 
         private static readonly Color LabelColour = new Color(0.85f, 0.90f, 0.97f);
         private static readonly Color SubtitleColour = new Color(0.80f, 0.87f, 0.96f);
@@ -582,6 +591,14 @@ namespace SanctuaryHud
 
         private static string Rate(float value) => (value > 0f ? "+" : "−") + SanctuaryHudPlugin.Fmt(value) + "/s";
 
+        /// A build's drain per second: small ones keep a decimal (an
+        /// engineer's 2.5 alloy/s would round to 3).
+        private static string Drain(float value)
+        {
+            var a = Mathf.Abs(value);
+            return "−" + (a < 10f ? a.ToString("0.#", Inv) : SanctuaryHudPlugin.Fmt(a)) + "/s";
+        }
+
         private static float _extrasVeterancy = float.NaN, _extrasTransport, _extrasAmmo;
         private static string _extras;
 
@@ -627,7 +644,9 @@ namespace SanctuaryHud
             private readonly SanctuaryHudPlugin.FigureText _alloyCost = new SanctuaryHudPlugin.FigureText(),
                 _energyCost = new SanctuaryHudPlugin.FigureText(), _time = new SanctuaryHudPlugin.FigureText(),
                 _alloyRate = new SanctuaryHudPlugin.FigureText(), _energyRate = new SanctuaryHudPlugin.FigureText(),
-                _buildPower = new SanctuaryHudPlugin.FigureText(), _percent = new SanctuaryHudPlugin.FigureText();
+                _buildPower = new SanctuaryHudPlugin.FigureText(), _percent = new SanctuaryHudPlugin.FigureText(),
+                _speed = new SanctuaryHudPlugin.FigureText(), _dps = new SanctuaryHudPlugin.FigureText(),
+                _range = new SanctuaryHudPlugin.FigureText();
 
             /// Lay out again on the next Fill even if nothing in it changed:
             /// it was just shown, or its size changed.
@@ -694,10 +713,15 @@ namespace SanctuaryHud
                 // as words on a line under it, only when there are any.
                 card._income = FigureLine.Create(card._left, "Income", 3, false);
                 card._income.Reserve(LineHeight);
+                // Cost over drain over income: the same three columns, so
+                // alloy sits under alloy and energy under energy.
+                card._build.Columns(FigureColumn, FigureGap);
+                card._income.Columns(FigureColumn, FigureGap);
                 card._power = FigureLine.Create(card._left, "Extras", 0, true);
                 // Speed, damage and range (UnitCardStats), in the room the
                 // band keeps for a queue, so the card stays one size.
-                card._statsLine = FigureLine.Create(card._left, "Stats", 0, true);
+                card._statsLine = FigureLine.Create(card._left, "Stats", 3, false);
+                card._statsLine.Columns(FigureColumn, FigureGap);
                 band.gameObject.AddComponent<LayoutElement>().minHeight = JobTile + 24f;
 
                 var queue = Row(band, "Queue", 6f, TextAnchor.UpperLeft);
@@ -823,24 +847,51 @@ namespace SanctuaryHud
                 }
                 _build.Show(building);
 
-                var alloy = Mathf.Abs(v.alloyNetIncome) >= 0.5f;
-                var energy = Mathf.Abs(v.energyNetIncome) >= 0.5f;
-                if (alloy) _income.Set(0, "alloy", SanctuaryHudPlugin.AlloyTint, _alloyRate.Get(v.alloyNetIncome, f => Rate(f)));
-                else _income.Clear(0);
-                if (energy) _income.Set(1, "energy", SanctuaryHudPlugin.EnergyTint, _energyRate.Get(v.energyNetIncome, f => Rate(f)));
-                else _income.Clear(1);
-                // Build power behind its mark, on the same line.
-                if (v.buildPower > 0f) _income.Set(2, "power", LabelColour, _buildPower.Fmt(v.buildPower));
-                else _income.Clear(2);
-                _income.Show(!building);
+                if (building)
+                {
+                    // Under the cost, what the build takes from the economy
+                    // each second while the selected builders work on it:
+                    // cost over time (templateExplainations.lua: drain =
+                    // cost / (buildTime / buildPower)), and their build power.
+                    // Nothing selected that can build it: no rate to give.
+                    var secs = _hoverPower > 0f ? _hoverSeconds : 0f;
+                    if (secs > 0f && v.alloyBuildCost > 0f)
+                        _income.Set(0, "alloy", SanctuaryHudPlugin.AlloyTint, _alloyRate.Get(-v.alloyBuildCost / secs, Drain));
+                    else _income.Clear(0);
+                    if (secs > 0f && v.energyBuildCost > 0f)
+                        _income.Set(1, "energy", SanctuaryHudPlugin.EnergyTint, _energyRate.Get(-v.energyBuildCost / secs, Drain));
+                    else _income.Clear(1);
+                    if (_hoverPower > 0f) _income.Set(2, "power", LabelColour, _buildPower.Fmt(_hoverPower));
+                    else _income.Clear(2);
+                }
+                else
+                {
+                    var alloy = Mathf.Abs(v.alloyNetIncome) >= 0.5f;
+                    var energy = Mathf.Abs(v.energyNetIncome) >= 0.5f;
+                    if (alloy) _income.Set(0, "alloy", SanctuaryHudPlugin.AlloyTint, _alloyRate.Get(v.alloyNetIncome, f => Rate(f)));
+                    else _income.Clear(0);
+                    if (energy) _income.Set(1, "energy", SanctuaryHudPlugin.EnergyTint, _energyRate.Get(v.energyNetIncome, f => Rate(f)));
+                    else _income.Clear(1);
+                    // Build power behind its mark, on the same line.
+                    if (v.buildPower > 0f) _income.Set(2, "power", LabelColour, _buildPower.Fmt(v.buildPower));
+                    else _income.Clear(2);
+                }
+                _income.Show(true);
 
                 var extras = Extras(v);
                 _power.SetExtras(extras);
                 _power.Show(!building && extras != null);
 
-                var stats = Stats.Value ? StatsText(_templateId) : null;
-                _statsLine.SetExtras(stats);
-                _statsLine.Show(stats != null);
+                // Speed, damage per second and range, each behind its mark,
+                // in the columns above; range only for a unit that does damage.
+                var s = Stats.Value ? CardStats(_templateId) : default;
+                if (s.Speed > 0f) _statsLine.Set(0, "speed", LabelColour, _speed.Get(s.Speed, f => f.ToString("0.#", Inv)));
+                else _statsLine.Clear(0);
+                if (s.Dps > 0f) _statsLine.Set(1, "dps", LabelColour, _dps.Fmt(s.Dps));
+                else _statsLine.Clear(1);
+                if (s.Dps > 0f && s.Range > 0f) _statsLine.Set(2, "range", LabelColour, _range.Fmt(s.Range));
+                else _statsLine.Clear(2);
+                _statsLine.Show(s.Speed > 0f || s.Dps > 0f);
 
                 // The current job, large, at the right edge of the band, the
                 // percentage under it; whatever is queued behind it as small
@@ -991,6 +1042,7 @@ namespace SanctuaryHud
             private TMP_Text[] _figures;
             private GameObject[] _items;
             private TMP_Text _extras;
+            private bool _columns;
 
             internal static FigureLine Create(Transform parent, string name, int count, bool withExtras)
             {
@@ -1046,6 +1098,21 @@ namespace SanctuaryHud
 
             internal void Show(bool showing) => Active(_go, showing);
 
+            /// Gives every figure the same width, so lines built this way
+            /// stack into columns: each mark under the one above it.
+            internal void Columns(float width, float gap)
+            {
+                _columns = true;
+                _go.GetComponent<HorizontalLayoutGroup>().spacing = gap;
+                foreach (var item in _items)
+                {
+                    var layout = item.GetComponent<LayoutElement>();
+                    if (layout == null) layout = item.AddComponent<LayoutElement>();
+                    layout.preferredWidth = width;
+                    layout.flexibleWidth = 0f;
+                }
+            }
+
             /// Keeps this height even with nothing on the line.
             internal void Reserve(float height)
             {
@@ -1068,6 +1135,7 @@ namespace SanctuaryHud
                 if (_icons[index] != null)
                 {
                     _icons[index].color = tint;
+                    Active(_icons[index].gameObject, true);
                     Active(_marks[index].gameObject, false);
                 }
                 else
@@ -1082,7 +1150,20 @@ namespace SanctuaryHud
                 Active(_items[index], true);
             }
 
-            internal void Clear(int index) => Active(_items[index], false);
+            internal void Clear(int index)
+            {
+                if (!_columns)
+                {
+                    Active(_items[index], false);
+                    return;
+                }
+                // In columns an empty figure keeps its place, so the ones
+                // after it stay under their headings.
+                HudCanvas.SetText(_figures[index], "");
+                Active(_marks[index].gameObject, false);
+                if (_icons[index] != null) Active(_icons[index].gameObject, false);
+                Active(_items[index], true);
+            }
 
             internal void SetExtras(string text)
             {
