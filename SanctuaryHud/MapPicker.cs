@@ -120,6 +120,13 @@ namespace SanctuaryHud
                 {
                     var info = Info(maps[i]);
                     var go = content.GetChild(first + i).gameObject;
+                    // A row's OnEnable runs UpdateUI, whose LayoutFix rebuilds
+                    // the row's parent (the whole list) 25 ms later: showing
+                    // 190 rows at once rebuilt the list 190 times in one frame,
+                    // seconds of freeze. Apply rebuilds it once instead. The
+                    // row's first OnEnable (Instantiate) has already run.
+                    var button = go.GetComponent<ButtonManager>();
+                    if (button != null) button.bypassUpdateOnEnable = true;
                     _rows.Add(new Row { Go = go, Info = info, Name = SearchName(maps[i]) });
                     ShowDetails(go, info);
                 }
@@ -420,6 +427,7 @@ namespace SanctuaryHud
         private static void Apply()
         {
             var showCustom = _stock == null || _cfgShowCustom.Value;
+            var shown = false;
             foreach (var row in _rows)
             {
                 if (row.Go == null) continue;
@@ -428,14 +436,25 @@ namespace SanctuaryHud
                     && _sizes.Shows(info.Size)
                     && (showCustom || !info.Custom)
                     && Matches(row.Name);
-                if (row.Go.activeSelf != show) row.Go.SetActive(show);
+                if (row.Go.activeSelf == show) continue;
+                row.Go.SetActive(show);
+                shown |= show;
             }
+            if (shown) RebuildList();
             if (_customBtn != null)
             {
                 _customBtn.buttonText = _cfgShowCustom.Value ? "Custom maps: on" : "Custom maps: off";
                 if (_customBtn.gameObject.activeInHierarchy) _customBtn.UpdateUI();
             }
             if (_list != null) _list.verticalNormalizedPosition = 1f;
+        }
+
+        /// What each re-shown row's LayoutFix did, once for all of them: the
+        /// rebuild walks every row under the list's content.
+        private static void RebuildList()
+        {
+            if (_list != null && _list.content != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_list.content);
         }
 
         // The row prefab carries a players column (from the lobby list's
@@ -458,6 +477,7 @@ namespace SanctuaryHud
         {
             foreach (var row in _rows)
                 if (row.Go != null && !row.Go.activeSelf) row.Go.SetActive(true);
+            RebuildList();
             if (_area != null) _area.sizeDelta = _areaSize;
             if (_vlg != null) _vlg.childForceExpandHeight = _vlgExpand;
             _vlg = null;
