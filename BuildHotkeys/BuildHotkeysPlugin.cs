@@ -1002,14 +1002,19 @@ if not __SdbBuildHotkeys then
     -- never enters build mode, so it gets FAF hotbuild's rule instead: repeat
     -- presses cycle while they keep coming, and once the window lapses the key
     -- queues another of whatever it last chose. Setting the window to 0 drops
-    -- back to queue-on-repeat only.
+    -- back to queue-on-repeat only. The window is the factory's alone: a
+    -- structure placed is committed, so the next press starts the cycle again
+    -- at its top tier rather than stepping down from the one just placed.
     local now = (os and os.clock) and os.clock() or nil
     local sig = selCount .. ':' .. selMin
     local st = BH.state
     local sameTarget = st.key == key and st.mode == want and st.sig == sig
-    local continuing = sameTarget and (
-      (BM.GetBuildMode() and BM.GetBuildTpId() == st.tpId)
-      or (now and st.t and BH.cycleSeconds > 0 and (now - st.t) < BH.cycleSeconds))
+    local continuing
+    if want == 's' then
+      continuing = sameTarget and BM.GetBuildMode() and BM.GetBuildTpId() == st.tpId
+    else
+      continuing = sameTarget and now and st.t and BH.cycleSeconds > 0 and (now - st.t) < BH.cycleSeconds
+    end
 
     local idx
     if continuing then
