@@ -35,7 +35,28 @@ namespace SanctuaryHud
         // ---- idle-builder polling ----
         internal static int _idleCount;
         internal static string _pollStatus = "starting";
-        private static float _pollAccum;
+        private static float _pollAccum = ScanPhase();
+
+        /// Where in each second this copy of the core runs its scan. Every mod
+        /// that compiles this file has its own copy, and they all see a match
+        /// start on the same frame, so without this their scans would all
+        /// land on one frame each second. Each copy takes the next slot from
+        /// a counter kept on the AppDomain, which every mod shares.
+        private static float ScanPhase()
+        {
+            try
+            {
+                const string key = "SanctuaryMods.ScanSlot";
+                var domain = AppDomain.CurrentDomain;
+                var slot = domain.GetData(key) is int n ? n : 0;
+                domain.SetData(key, slot + 1);
+                return slot * 0.37f % 1f;
+            }
+            catch
+            {
+                return 0f;
+            }
+        }
 
         /// One row per tech tier, plus the unit ids behind it for selection.
         internal class IdleGroup
@@ -955,30 +976,67 @@ namespace SanctuaryHud
             RunLua(chunk);
         }
 
-        private static void RecordIdle(int localIndex, string name, Dictionary<int, IdleGroup> groups)
+        /// What a strategic icon says about its unit. Worked out once per icon
+        /// and kept: the scan meets every unit on the map once a second, in
+        /// each mod that runs it, and a match has only a few dozen distinct
+        /// icons, so a regex and a culture-aware StartsWith per unit per scan
+        /// were nearly all repeat work.
+        private sealed class IconKind
         {
-            try
+            internal string Name;
+            internal bool IsCommander;
+            /// The idle row this unit would go in: 0 for the commander, the
+            /// tech tier for a mobile engineer, -1 for anything else.
+            internal int IdleRow = -1;
+            /// Tech tier of an alloy structure's icon, 0 when it isn't one.
+            internal int AlloyTier;
+        }
+
+        private static readonly Dictionary<int, IconKind> _iconKinds = new Dictionary<int, IconKind>();
+        private static readonly IconKind NoIcon = new IconKind();
+
+        private static IconKind KindOf(int registryIndex)
+        {
+            if (_iconKinds.TryGetValue(registryIndex, out var kind)) return kind;
+            var name = IconName(registryIndex);
+            kind = new IconKind { Name = name };
+            if (!string.IsNullOrEmpty(name))
             {
+                kind.IsCommander = name.StartsWith(CommanderIconSuffix, StringComparison.Ordinal);
+
                 // The strategic icon (slot 0) is named shape_tier_role, e.g.
                 // "land1_t2_engineer_normal". Engineers carry the "engineer"
                 // role; factories carry what they build (land/air/naval), and
                 // commanders carry "direct" — so this is what separates them.
-                if (string.IsNullOrEmpty(name)) return;
-
                 var m = System.Text.RegularExpressions.Regex.Match(name, @"^(\w+?)_t(\d)_(\w+?)(_normal)?$");
-                if (!m.Success) return;
+                if (m.Success)
+                {
+                    var shape = m.Groups[1].Value;
+                    var tier = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                    var role = m.Groups[3].Value;
+                    // The commander gets its own row (sorted first). Otherwise:
+                    // mobile engineers only — skip factories and other
+                    // builders, and skip structure-shaped "engineer" units
+                    // (build stations).
+                    if (kind.IsCommander) kind.IdleRow = 0;
+                    else if (role == "engineer" && !shape.StartsWith("structure", StringComparison.Ordinal)) kind.IdleRow = tier;
+                }
 
-                var shape = m.Groups[1].Value;
-                var tier = int.Parse(m.Groups[2].Value);
-                var role = m.Groups[3].Value;
+                if (IsAlloyStructure(name, out var alloyTier)) kind.AlloyTier = alloyTier;
+            }
+            // Before the name table loads every icon reads as nameless; that
+            // answer must not outlive it.
+            if (_iconNamesByIndex != null) _iconKinds[registryIndex] = kind;
+            return kind;
+        }
 
-                // The commander gets its own row (sorted first). Otherwise:
-                // mobile engineers only — skip factories and other builders,
-                // and skip structure-shaped "engineer" units (build stations).
-                var isCommander = name.StartsWith(CommanderIconSuffix);
-                if (!isCommander && (role != "engineer" || shape.StartsWith("structure"))) return;
-
-                var key = isCommander ? 0 : tier;
+        private static void RecordIdle(int localIndex, IconKind kind, Dictionary<int, IdleGroup> groups)
+        {
+            try
+            {
+                if (kind.IdleRow < 0) return;
+                var isCommander = kind.IsCommander;
+                var key = kind.IdleRow;
                 if (!groups.TryGetValue(key, out var group))
                 {
                     group = new IdleGroup
@@ -987,9 +1045,9 @@ namespace SanctuaryHud
                         // "COM", not "COMMANDER": the row carries the
                         // commander's own art, so the label only confirms it,
                         // and the long word would set the panel's width alone.
-                        Label = isCommander ? "COM" : $"T{tier}",
-                        IconId = RowIcon(isCommander ? "cmd" : "eng" + tier),
-                        PlateId = RowPlate(isCommander ? "cmd" : "eng" + tier),
+                        Label = isCommander ? "COM" : $"T{key}",
+                        IconId = RowIcon(isCommander ? "cmd" : "eng" + key),
+                        PlateId = RowPlate(isCommander ? "cmd" : "eng" + key),
                     };
                     groups[key] = group;
                 }
@@ -1422,15 +1480,15 @@ namespace SanctuaryHud
                     // is; the rest of the buffer carries adornments. Read the
                     // name once, then scan the buffer once for every
                     // adornment we care about, rather than a pass per feature.
-                    string iconName = null;
+                    var kind = NoIcon;
                     if (length > 0)
                     {
                         int strategicIndex = buffer[0].IconIndex;
-                        iconName = IconName(strategicIndex);
+                        kind = KindOf(strategicIndex);
 
                         // The commander is tracked whether or not it is idle,
                         // for the always-on health readout.
-                        if (iconName != null && iconName.StartsWith(CommanderIconSuffix) && OwnsUnit(localIndex))
+                        if (kind.IsCommander && OwnsUnit(localIndex))
                         {
                             _commanderIconIndex = strategicIndex;
                             RecordCommander(localId);
@@ -1455,7 +1513,7 @@ namespace SanctuaryHud
 
                     if (idle)
                     {
-                        if (OwnsUnit(localIndex)) RecordIdle(localIndex, iconName, groups);
+                        if (OwnsUnit(localIndex)) RecordIdle(localIndex, kind, groups);
                         // The kind table holds only our own factories, so it
                         // is the ownership check as well.
                         if (_factoryKindsValid) RecordIdleFactory(localIndex, factoryGroups);
@@ -1463,8 +1521,8 @@ namespace SanctuaryHud
 
                     // RecordAlloy does its own ownership check, via the
                     // army-scoped extractor id set.
-                    if (_extractorIdsValid && IsAlloyStructure(iconName, out var alloyTier))
-                        RecordAlloy(localIndex, alloyTier, upgrading, alloyGroups, alloyUpgrading);
+                    if (_extractorIdsValid && kind.AlloyTier > 0)
+                        RecordAlloy(localIndex, kind.AlloyTier, upgrading, alloyGroups, alloyUpgrading);
                 }
             }
         }
@@ -1680,7 +1738,10 @@ namespace SanctuaryHud
             _pollAccum += Time.unscaledDeltaTime;
             if (_pollAccum >= 1f)
             {
-                _pollAccum = 0f;
+                // The remainder, not zero, so each copy keeps its own place in
+                // the second (ScanPhase), and a long stall still fires once
+                // rather than on every frame after it.
+                _pollAccum %= 1f;
                 if (UnitScan) TimedScan();
                 if (_focusWanted) PollFocusArmy();
             }
@@ -1823,6 +1884,7 @@ namespace SanctuaryHud
         {
             _iconIndexByName = null;
             _iconNamesByIndex = null;
+            _iconKinds.Clear();
             _iconAtlas = null;
             _iconUvRects = null;
             _nextIconRegistryRetry = 0f;
