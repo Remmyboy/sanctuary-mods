@@ -32,9 +32,9 @@ namespace SanctuaryHud
                 "Replace the game's orders panel (bottom left) with a compact row showing only the orders the selected units can take, " +
                 "using the game's own icons. The game's panel comes back whenever the overlay is hidden or the mod is unloaded.");
             HideInert = config.Bind("BottomPanels", "HideUnwiredOrders", true,
-                "Keep the row short: leave out move, attack, attack move, patrol, assist, repair, capture and harvest, which are " +
-                "right-clicks and hotkeys anyway (harvest does nothing yet). Stop, load, unload and the toggles — submerge, pause, " +
-                "repeat build, shield, intel, production — stay.");
+                "Keep the row short: leave out move, attack, attack move, assist, repair, capture and harvest, which are " +
+                "right-clicks and hotkeys anyway (harvest does nothing yet). Stop, patrol, load, unload and the toggles — submerge, " +
+                "pause, repeat build, shield, intel, production — stay.");
         }
 
         // ---- the game's panel -------------------------------------------------
@@ -108,10 +108,11 @@ namespace SanctuaryHud
 
         /// The buttons the row shows with HideUnwiredOrders on: the ones with
         /// no right-click or hotkey doing the same. Keyed by icon, so "dock"
-        /// is Load and "transport" is Unload.
+        /// is Load and "transport" is Unload. Patrol has no right-click,
+        /// only Alt-P (build 26907462 made it work).
         private static readonly HashSet<string> Wired = new HashSet<string>
         {
-            "stop", "repeat_build", "pause", "shield", "spr", "alloys", "stealth", "surface_dive", "dock", "transport",
+            "stop", "patrol", "repeat_build", "pause", "shield", "spr", "alloys", "stealth", "surface_dive", "dock", "transport",
         };
 
         private static readonly Dictionary<string, string> Labels = new Dictionary<string, string>

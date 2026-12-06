@@ -102,6 +102,8 @@ namespace SanctuaryHud
                 new GameAction("Orders", "OrderReclaim", "V, Shift-V", "Reclaim."),
                 new GameAction("Orders", "OrderCapture", "Z, Shift-Z", "Capture."),
                 new GameAction("Orders", "OrderDash", "J, Shift-J", "Dash."),
+                new GameAction("Orders", "OrderPatrol", "Alt-P, Alt-Shift-P",
+                    "Patrol: then left-click the waypoints, Shift to add more, right-click to cancel."),
                 // Its setting keeps the name and slot of the mod's old pause key,
                 // and so the key saved there: X for anyone who had that.
                 new GameAction("Orders", "TogglePause", "P",
