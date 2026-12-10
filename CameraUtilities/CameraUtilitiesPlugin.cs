@@ -28,7 +28,7 @@ namespace SanctuaryHud.CameraUtils
     // the hotkey and the panel. The panel is on a canvas of the mod's own,
     // not the game's HUD canvas: hiding the game's UI switches that canvas
     // off, and the panel is how it comes back.
-    [BepInPlugin("com.sanctuarydb.camerautilities", "Camera Utilities", "0.2.3")]
+    [BepInPlugin("com.sanctuarydb.camerautilities", "Camera Utilities", "0.2.4")]
     public class CameraUtilitiesPlugin : BaseUnityPlugin
     {
         private ConfigEntry<KeyCode> _cfgToggleKey;
@@ -97,6 +97,17 @@ namespace SanctuaryHud.CameraUtils
                 Logger.LogError($"Camera Utilities: the draw-distance patch failed, so units will fade as usual. Everything else still works: {e}");
                 _harmony?.UnpatchSelf();
                 _harmony = null;
+            }
+
+            try
+            {
+                if (_harmony == null) _harmony = new Harmony("com.sanctuarydb.camerautilities." + Guid.NewGuid().ToString("N").Substring(0, 8));
+                RenderState.ApplyLoadPatch(_harmony);
+            }
+            catch (Exception e)
+            {
+                // The match-end check in RenderState.Poll still puts the UI back.
+                Logger.LogWarning($"Camera Utilities: the client-load hook failed ({e.Message}); a hidden game UI is still shown again when a match ends.");
             }
 
             Logger.LogInfo($"Camera Utilities loaded: {_cfgToggleKey.Value} opens the panel in a match, " +

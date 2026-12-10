@@ -96,6 +96,7 @@ namespace SanctuaryHud.CameraUtils
             // into Lua here would dereference a null state natively.
             if (!LuaReady)
             {
+                ShowGameUi();
                 if (_live) Reset();
                 return;
             }
@@ -108,7 +109,12 @@ namespace SanctuaryHud.CameraUtils
 
             Hook.Tick();
             _live = Hook.Live;
-            if (!_live) return;
+            if (!_live)
+            {
+                ShowGameUi();
+                return;
+            }
+            SetGameUiHidden(HideGameUi);
 
             var want = StateChunk();
             if (!ReferenceEquals(want, _pushed) && RunLua(want))
@@ -146,7 +152,63 @@ namespace SanctuaryHud.CameraUtils
         {
             Hook.Remove();
             RestoreBarScale();
+            ShowGameUi();
             Reset();
+        }
+
+        // ---- the game's UI -------------------------------------------------
+
+        // The game's whole UI is SanctuaryUIManager's GameObject, and hiding
+        // it (Engine.ToggleUIHUD / SetUIHUDEnabled) is SetActive on it. That
+        // object outlives the match. A match that loads while it is inactive
+        // builds its order buttons with no Awake run, and the game's own
+        // ordersPanel.lua then crashes the client in
+        // OrderButtonElement.SetColorTint (null button). So it is only ever
+        // hidden while the agent is live, and put back whenever it is not:
+        // the match ending, the mod unloading, and before any client Lua load
+        // (the patch below, for a restart that never leaves the VM).
+        private static bool _hidUi;
+        private static bool _uiFailed;
+
+        private static void SetGameUiHidden(bool hide)
+        {
+            if (!hide && !_hidUi) return;   // never shown by us unless we hid it
+            if (_uiFailed) return;
+            try
+            {
+                if (SetUiActive(!hide)) _hidUi = hide;
+            }
+            catch (System.Exception e)
+            {
+                _uiFailed = true;
+                _log?.LogWarning($"Camera Utilities: could not switch the game's UI ({e.Message}); the GAME UI switch does nothing this session.");
+            }
+        }
+
+        internal static void ShowGameUi() => SetGameUiHidden(false);
+
+        /// False when there is no UI manager to switch.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool SetUiActive(bool active)
+        {
+            var manager = SanctuaryUI.SanctuaryUIManager.Instance;
+            if (manager == null) return false;
+            var go = manager.gameObject;
+            if (go.activeSelf != active) go.SetActive(active);
+            return true;
+        }
+
+        internal static void ApplyLoadPatch(HarmonyLib.Harmony harmony)
+        {
+            harmony.Patch(
+                HarmonyLib.AccessTools.Method(typeof(EM.Lua.Client.ClientLuaInterface), nameof(EM.Lua.Client.ClientLuaInterface.Load)),
+                prefix: new HarmonyLib.HarmonyMethod(typeof(RenderState), nameof(LoadPrefix)));
+        }
+
+        private static void LoadPrefix()
+        {
+            try { ShowGameUi(); }
+            catch { /* never stop the game's own load */ }
         }
 
         /// The bar scale is an engine global that outlives the match, so a mod
@@ -187,7 +249,7 @@ namespace SanctuaryHud.CameraUtils
         {
             var flags = (int)Icons | (HideIntel ? 1 << 2 : 0) | (HideAttack ? 1 << 3 : 0) | (HideBuild ? 1 << 4 : 0) |
                         (HideOrderLines ? 1 << 5 : 0) | (HidePlannedBuildings ? 1 << 6 : 0) | (HideAlloySpots ? 1 << 7 : 0) |
-                        (HideHealthBars ? 1 << 8 : 0) | (HideGameUi ? 1 << 9 : 0);
+                        (HideHealthBars ? 1 << 8 : 0);
             if (_stateChunk != null && flags == _stateFlags && HideIconsBelow == _stateHeight && _barScale == _stateBarScale)
                 return _stateChunk;
             _stateFlags = flags;
@@ -204,7 +266,7 @@ namespace SanctuaryHud.CameraUtils
                    $"S.intel = {Lua(HideIntel)} S.attack = {Lua(HideAttack)} S.build = {Lua(HideBuild)} " +
                    $"S.orders = {Lua(HideOrderLines)} S.ghosts = {Lua(HidePlannedBuildings)} " +
                    $"S.spots = {Lua(HideAlloySpots)} " +
-                   $"S.bars = {Lua(HideHealthBars)} S.ui = {Lua(HideGameUi)} " +
+                   $"S.bars = {Lua(HideHealthBars)} " +
                    // Apply straight away rather than waiting for the next
                    // sweep, so a click in the panel reads as instant.
                    "pcall(S.sweep) end"; // lua-check: ok
@@ -226,15 +288,14 @@ namespace SanctuaryHud.CameraUtils
         // - Health bars: the per-unit master is rewritten every tick by
         //   ClientUnit:UpdateProgressBars, so the global scale — where 0 means
         //   "do not render" — is the one that sticks.
-        // - Game UI: Engine.ToggleUIHUD has no getter, so we keep our own
-        //   belief of it and only ever toggle on a change.
+        // - Game UI: switched from C#, not here (see "the game's UI" above).
         // - Order lines and planned buildings: see the two blocks below.
         private const string InstallChunk =
             "local ok, err = pcall(function() " +
             "  local S = _G.__CameraUtils " +
             "  if not S then " +
             "    S = { icons = 0, height = 100, intel = false, attack = false, build = false, " +
-            "          orders = false, ghosts = false, spots = false, bars = false, ui = false } " +
+            "          orders = false, ghosts = false, spots = false, bars = false } " +
             "    _G.__CameraUtils = S " +
             "  end " +
             "  local M = RangeRingMaterial " +
@@ -246,11 +307,6 @@ namespace SanctuaryHud.CameraUtils
             "  local EMPTY = {} " +
             // Weak keys, so a dead unit takes its entry with it.
             "  S.applied = S.applied or setmetatable({}, { __mode = 'k' }) " +
-            // Compared against the wanted flag to decide whether to toggle, so
-            // it has to start at "not hidden": left nil, the first sweep reads
-            // as a change and hides the UI with nothing having been asked for.
-            // A fresh match builds a fresh HUD, so visible is the right guess.
-            "  if S.uiHidden == nil then S.uiHidden = false end " +
             "  S.hiddenGhosts = S.hiddenGhosts or setmetatable({}, { __mode = 'k' }) " +
             // The marker on an undeveloped alloy deposit. The table is created
             // once per match and mutated in place as spots are registered, so
@@ -342,8 +398,7 @@ namespace SanctuaryHud.CameraUtils
             "      end " +
             "      _G." + BarScaleGlobal + " = tostring(S.barScale or '') " +
             "    end " +
-            "    if S.ui ~= S.uiHidden then Engine.ToggleUIHUD() S.uiHidden = S.ui end " +
-            "    _G." + HeightGlobal + " = string.format('%.0f', Engine.GetCameraWorldSpaceHeight()) " +
+                        "    _G." + HeightGlobal + " = string.format('%.0f', Engine.GetCameraWorldSpaceHeight()) " +
             "  end " +
             "  local tick = function() " +
             "    if S.icons == 2 then " +
@@ -401,7 +456,7 @@ namespace SanctuaryHud.CameraUtils
             "      S.origSetOrderDraw(S.ordersWanted) " +
             "    end) " +
             "    S.icons = 0 S.intel = false S.attack = false S.build = false " +
-            "    S.orders = false S.ghosts = false S.spots = false S.bars = false S.ui = false " +
+            "    S.orders = false S.ghosts = false S.spots = false S.bars = false " +
             "    pcall(S.sweep) " + // lua-check: ok
             "    _G.__CameraUtils = nil " +
             "  end " +
