@@ -23,7 +23,7 @@ namespace Sanctuary.ModApi
         internal const string Folder = "packs";
 
         internal const string Unsupported =
-            "has .sanpack art packs, which this game version no longer reads (its art comes from AssetBundles now); the mod's art is missing";
+            "has .sanpack art packs, which this game version no longer reads (its art comes from AssetBundles now, which a mod ships in Gamedata\\<name>\\Windows); the packs' art is missing";
 
         /// The pack files in the game's asset table right now: always none.
         public static IReadOnlyList<string> Mounted { get; } = new List<string>();

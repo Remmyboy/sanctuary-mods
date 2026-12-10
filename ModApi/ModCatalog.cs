@@ -37,6 +37,9 @@ namespace Sanctuary.ModApi
         /// Unit ids whose portrait (UI/Sprites/Icons/Units/&lt;id&gt;.sansprite)
         /// the mod's art packs bring.
         public IReadOnlyList<string> PortraitIds { get; internal set; } = Array.Empty<string>();
+        /// The mod's art: AssetBundle folders under its Gamedata\ folder, for
+        /// this platform, which the match loads while the mod is picked.
+        public IReadOnlyList<BundleFolder> Bundles { get; internal set; } = Array.Empty<BundleFolder>();
 
         /// SHA-256 over what a match runs: every overlay file (path and
         /// bytes), the options' keys, types and ranges, and, for gameplay
@@ -406,16 +409,17 @@ namespace Sanctuary.ModApi
             // pack makes the mod one the lobby picks and everyone must match.
             info.Packs = ModApi.Packs.Find(dir, files);
             if (info.Packs.Count > 0) problems.Add(ModApi.Packs.Unsupported);
+            info.Bundles = ModApi.Bundles.Find(dir, problems);
 
             info.DllsAreGameplay = !manifest.KindUnset && manifest.Kind == ModKind.Gameplay;
-            var matchContent = overlay.Count > 0 || info.Packs.Count > 0 || manifest.Factions.Count > 0;
+            var matchContent = overlay.Count > 0 || info.Packs.Count > 0 || info.Bundles.Count > 0 || manifest.Factions.Count > 0;
             info.Kind = info.DllsAreGameplay || matchContent ? ModKind.Gameplay : ModKind.Ui;
             if (!manifest.KindUnset && manifest.Kind == ModKind.Ui && matchContent)
                 problems.Add("kind is \"ui\" but the folder has Lua, .santp or .sanpack files: those can only be picked in a lobby, so the mod is listed as gameplay");
             if (manifest.KindUnset && !manifest.Synthesised && matchContent && info.Dlls.Count > 0)
                 problems.Add("no kind given: the DLL stays a personal UI mod and only the Lua and art are picked in the lobby");
             if (info.Kind == ModKind.Gameplay && !matchContent && info.Dlls.Count == 0)
-                problems.Add($"nothing to apply: no .lua or .santp under '{manifest.LuaRoot}', no .sanpack under '{ModApi.Packs.Folder}' and no DLL");
+                problems.Add($"nothing to apply: no .lua or .santp under '{manifest.LuaRoot}', no bundles under '{ModApi.Bundles.Folder}' and no DLL");
             var strayPacks = files.Count(f => f.EndsWith(".sanpack", StringComparison.OrdinalIgnoreCase)) - info.Packs.Count;
             if (strayPacks > 0)
                 problems.Add($"{strayPacks} .sanpack file(s) outside the '{ModApi.Packs.Folder}' folder are ignored; art packs go in {ModApi.Packs.Folder}\\");
@@ -521,6 +525,7 @@ namespace Sanctuary.ModApi
 
                 foreach (var rel in info.OverlayFiles) Add("lua:" + rel, info.SourcePath(rel));
                 foreach (var pack in info.Packs) Add("pack:" + pack.Substring(info.Folder.Length).TrimStart('\\', '/'), pack);
+                foreach (var file in ModApi.Bundles.Files(info)) Add("bundle:" + file.Substring(info.Folder.Length).TrimStart('\\', '/'), file);
                 // The options decide what the generated options file can
                 // say, so they're part of what the match runs. Only for mods
                 // that have options: other mods' hashes stay as they were.
