@@ -46,8 +46,8 @@ units from the current EDA ones.
 
 ## Known limits
 
-- **Art:** every unit borrows EDA's. A faction with its own art ships it in
-  `packs\` (see "Art packs" in the guide).
+- **Art:** every unit borrows EDA's. A faction with its own art ships it as
+  AssetBundles in `Gamedata\` (see [Art](../../docs/writing-mods.md#art)).
 - **AI:** the stock AI plays Ascendant, but the roster is small: land only,
   tech 1, one factory type.
 - **Vanilla players:** someone without the mod who is in the lobby when a

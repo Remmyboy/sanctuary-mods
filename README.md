@@ -18,8 +18,9 @@ and — for gameplay mods that change the match — let the lobby host pick it a
 hold Start until every player has an identical copy. Outside a lobby the game
 always runs vanilla, so players without mods can play with anyone.
 [docs/your-first-mod.md](docs/your-first-mod.md) walks you through making a
-mod, from an empty folder to a match. [docs/writing-mods.md](docs/writing-mods.md)
-is the full author's guide, with a `dotnet new`
+mod, from an empty folder to a match, and
+[docs/making-a-faction.md](docs/making-a-faction.md) through a new faction.
+[docs/writing-mods.md](docs/writing-mods.md) is the full author's guide, with a `dotnet new`
 [template](templates/sanctuary-mod/) and five [examples](examples/).
 [docs/modding-field-notes.md](docs/modding-field-notes.md) is everything we
 learnt about the game along the way: how it fits together, Lua and UI traps,
@@ -1695,7 +1696,8 @@ sends, so it works in any match without the other players having it.
 > **Making a mod for the Mod Manager?** Start with
 > [docs/your-first-mod.md](docs/your-first-mod.md), a step-by-step tutorial
 > (a gameplay mod with an append, options and a host script, played and
-> shared, with only a text editor). Then use
+> shared, with only a text editor). Adding a faction?
+> [docs/making-a-faction.md](docs/making-a-faction.md) covers it end to end. Then use
 > [docs/writing-mods.md](docs/writing-mods.md), the full reference (every
 > `mod.json` field, match events, recipes, factions, C# mods and the API),
 > and the working mods in [examples/](examples/).
