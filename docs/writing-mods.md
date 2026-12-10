@@ -531,7 +531,7 @@ hierarchy maps capture needs.
 ### Add a faction
 
 A faction is a `factions` entry in `mod.json` plus its units. No C# is
-needed. While the host has the mod picked, the faction is in every lobby
+needed. [Making a faction](making-a-faction.md) walks through one end to end. While the host has the mod picked, the faction is in every lobby
 row's faction dropdown, the AI can play it, and the match knows it.
 
 ```json
