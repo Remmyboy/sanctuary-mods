@@ -77,6 +77,7 @@ namespace Sanctuary.ModApi
                     ModEvents.RaiseMatchEnded();
                 }
                 Lobby.OnLeftLobbyOrMatch();
+                BundleHooks.Forget();
             }
             catch (Exception e) { ModApiPlugin.Log.LogError($"After a match: {e}"); }
         }

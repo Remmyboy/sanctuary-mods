@@ -82,7 +82,7 @@ SanctuaryMods\
         common\colors.lua   added to the end of common\colors.lua
       units\...\x.santp     replaces the game's file of that name
       fastertanks\util.lua  a new file: Import("fastertanks/util.lua")
-    packs\              gameplay mods: art, as .sanpack files (see Art packs)
+    Gamedata\           gameplay mods: art, as Unity AssetBundles (see Art)
 ```
 
 One folder is the whole mod. Players install it by copying the folder in and
@@ -521,7 +521,7 @@ can't collide with the game's files or another mod's.
 **Add new units.** Put each one at
 `lua\common\units\unitsTemplates\<id>\<id>.santp`. The game finds unit
 templates by scanning that folder, and the framework makes new folders visible
-to the scan. A new unit needs art: ship your own in an [art pack](#art-packs), or
+to the scan. A new unit needs art: ship your own [bundles](#art), or
 borrow an existing unit's with `general.modelTpId = "<its id>"`. With
 `modelTpId` the game builds the unit's model, skeleton and material from that
 id, and the framework makes the rest follow: the placement ghost, the
@@ -595,8 +595,13 @@ A faction mod written before `factions` existed, with its own DLL adding the
 dropdown entry and its own `FactionsData[4] = ...`, clashes with this: drop
 both and declare the faction instead.
 
+So a whole faction is one folder: `mod.json` with its `factions` entry, its
+units' templates and its AI under `lua\`, its lobby icon, and its art in
+`Gamedata\` (see [Art](#art)). Players drop the folder into `SanctuaryMods`,
+and the faction is there whenever a host picks the mod.
+
 What a faction can't do (yet): **sounds**. The game loads its sound banks
-from their own files on disk, not from packs, so new units use the game's
+from their own files on disk, not from bundles, so new units use the game's
 sounds.
 
 ### AIs
@@ -615,14 +620,63 @@ some AIs written for newer games call (such as
 `AIMarkerGenerator.IsPathMapPathableWithinReach`), only where the game lacks
 them, and points their `{EDA, CHOSEN, GUARD}` tables at the full faction list.
 
-## Art packs
+## Art
 
-> **Not working on the current game build.** Since the 24 November 2026
-> update (Steam build 26880003) the game loads its art from Unity
-> AssetBundles instead of `.sanpack` files, so the Mod API can no longer
-> mount art packs. A mod that ships them still loads, with a notice on the
-> Mods page, but its art is missing. The rest of this section describes the
-> earlier builds.
+Since the 24 November 2026 update (Steam build 26880003) the game loads its
+models, skeletons, animations, materials, textures and UI sprites from Unity
+AssetBundles, in `Sanctuary_Data\Gamedata\Sanctuary\Windows`. A gameplay mod
+ships its own bundles in a `Gamedata\` folder beside `mod.json`, laid out
+exactly as a bundle build writes them:
+
+```
+SanctuaryMods\
+  Dycom\
+    mod.json
+    lua\...
+    icons\dycom.png
+    Gamedata\
+      DycomUnits\           your bundles' name: every bundle in it is named DycomUnits/...
+        Windows\
+          Windows           the bundle manifest (named after its folder)
+          units\udl0000\lod0.bundle
+          ui\sprites\icons\units\units.bundle
+          ...
+```
+
+- **When.** The bundle folders are added to the game's list of mod bundles
+  while the mod is picked: at the host's Start, as each client loads, and
+  when a replay of such a match plays. A match without the mod never sees
+  them.
+- **Don't install into `Sanctuary_Data\Gamedata`.** The game loads every
+  folder there into every match, and counts it in the version hash lobbies
+  compare, so a player with one installed can't join an unmodded lobby. A
+  `Gamedata\<name>` both there and in your mod is listed as a problem, and
+  your mod's copy is left out until the other one is deleted.
+- **New and replaced files.** An asset at a new path adds art: a new unit
+  finds `units/<its id>/lod0/...` and its portrait at
+  `ui/sprites/icons/units/<its id>`. An asset at the same path as one of the
+  game's replaces the game's for that match. If two picked mods have the
+  same path, the one picked later wins. Two mods can't share a bundle name.
+- **Everyone needs the same bundles.** Every file under `Gamedata\` is part
+  of the content hash, so a player with different bundles can't start.
+- **Platforms.** Only the folder for the player's platform (`Windows` or
+  `Linux`) is read. Ship both if you build both.
+- **Unit materials.** A bundle built outside the game's own Unity project
+  can't carry the game's unit shader (`RTS/Unit`). Units converted with
+  Sanctuary Studio's native unit converter use its placeholder shader
+  (`SanctuaryStudio/NativeUnitPlaceholder`) and keep their settings in
+  `<id>_material.json` beside `<id>_lod0.mat`. The framework swaps the game's
+  shader in as each such material is first drawn, with the material's own
+  `_MainTex`, `_NormalMap` and `_MaskMap`. You need no plugin for it.
+- **Iterating.** Rebuild the bundles between matches; the next match picks
+  up the new ones.
+
+### Older builds: .sanpack art packs
+
+Before build 26880003 the game read art from `.sanpack` files, and a mod
+shipped them in `packs\`. The current game can't read them: a mod that ships
+them still loads, with a notice on the Mods page, but that art is missing.
+The rest of this section describes the earlier builds.
 
 Models, skeletons, animations, materials, textures, UI sprites and effects
 live in the game's `.sanpack` files: zips whose entries are paths such as

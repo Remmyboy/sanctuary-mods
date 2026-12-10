@@ -57,7 +57,7 @@ mod builds to `<name>.dll`, and the project link is its source.
 | [BalancePatch](BalancePatch/) | [**0.2.9**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BalancePatch-0.2.9) | Gameplay mod: a rebalance designed from target match pacing. Territory pays, the commander starts the game rather than carrying it, T2 has to be paid for, land costs alloys and air costs energy, engineers can be raided, artillery leads its targets, and fixes such as one broken bomber freezing targeting and aircraft firing from inside shields |
 | [MapLocalFiles](MapLocalFiles/) | — | Lets Lua read files from the loaded map's folder |
 | [ModLoader](ModLoader/) | [**1.5.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ModManager-0.17.1) | Loads and hot-reloads every mod above from `SanctuaryMods`; ships with the Mod Manager |
-| [ModApi](ModApi/) | [**1.10.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ModManager-0.17.1) | Ships with the Mod Manager. The framework's stable core: gameplay mods applied per lobby, the Start check, modded replays, art packs, factions, Lua panels for gameplay mods (no DLL needed), unit-list options with a picker, and the API mods are built on |
+| [ModApi](ModApi/) | [**1.10.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ModManager-0.17.1) | Ships with the Mod Manager. The framework's stable core: gameplay mods applied per lobby, the Start check, modded replays, mods' own AssetBundle art, factions, Lua panels for gameplay mods (no DLL needed), unit-list options with a picker, and the API mods are built on |
 
 [All releases](https://github.com/Remmyboy/sanctuary-mods/releases) · MapLocalFiles
 has no release of its own yet; build it from source if you need it.
