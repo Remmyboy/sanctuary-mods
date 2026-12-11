@@ -222,8 +222,9 @@ namespace SanctuaryHud.CameraUtils
             _hidBars = false;
             try
             {
-                ref var rendering = ref EM.GameUtils.DebugManager.data.rendering;
-                if (rendering.progressBarScaling <= 0f) rendering.progressBarScaling = _barScale > 0f ? _barScale : 1f;
+                // Moved off DebugManager.data.rendering in build 27277067.
+                ref var local = ref EM.Engine.ClientEngine.Data.localEngineData;
+                if (local.progressBarScaling <= 0f) local.progressBarScaling = _barScale > 0f ? _barScale : 1f;
             }
             catch (System.Exception e)
             {
@@ -280,11 +281,13 @@ namespace SanctuaryHud.CameraUtils
         //   camera controller drives while you hold rotate — so the only
         //   stable place to override it is after that call, hence the wrapper
         //   rather than a flag of theirs we could set.
-        // - Range rings: every unit carries one ring per material, and the
-        //   per-ring enable is a flag the game itself never writes (it only
-        //   moves the per-unit master, on intel and selection changes, which
-        //   ANDs with ours). So the sweep only has to catch units as they
-        //   appear, and skips any unit already at the wanted mask.
+        // - Range rings: every unit carries one ring per style. The game
+        //   writes the per-ring enable only for vision, radar, sonar and
+        //   water vision, from sim commands; everything else moves the
+        //   per-unit master, which ANDs with it. So the sweep only has to
+        //   catch units as they appear, skips any unit already at the wanted
+        //   mask, and puts back only the rings it hid. A radar or sonar ring
+        //   the game switches on while hidden shows until the next toggle.
         // - Health bars: the per-unit master is rewritten every tick by
         //   ClientUnit:UpdateProgressBars, so the global scale — where 0 means
         //   "do not render" — is the one that sticks.
@@ -298,15 +301,18 @@ namespace SanctuaryHud.CameraUtils
             "          orders = false, ghosts = false, spots = false, bars = false } " +
             "    _G.__CameraUtils = S " +
             "  end " +
-            "  local M = RangeRingMaterial " +
-            "  local INTEL = { [M.IntelRadar] = 1, [M.IntelSonar] = 1, [M.IntelOmni] = 1, [M.IntelCounter] = 1, " +
-            "                  [M.Vision] = 1, [M.WaterVision] = 1, [M.FogOfWar] = 1 } " +
-            "  local ATTACK = { [M.AttackDirect] = 1, [M.AttackIndirect] = 1, [M.AttackAntiAir] = 1, " +
-            "                   [M.AttackAntiNavy] = 1, [M.AttackCounter] = 1 } " +
-            "  local BUILD = { [M.Build] = 1, [M.Assist] = 1 } " +
+            // A unit's rings are keyed by their style name (common/
+            // rangeRingStyles.lua) since build 27277067, which dropped the
+            // RangeRingMaterial enum they were keyed by before. Vision and
+            // WaterVision are left alone: they now draw the fog of war
+            // itself, and the game's own SetRangeRingsVisibility keeps them.
+            "  local INTEL = { Radar = 1, Sonar = 1, IntelOmni = 1, IntelCounter = 1 } " +
+            "  local ATTACK = { DirectFire = 1, IndirectFire = 1, AntiAir = 1, AntiNaval = 1, AttackCounter = 1 } " +
+            "  local BUILD = { Build = 1, Engineering = 1 } " +
             "  local EMPTY = {} " +
             // Weak keys, so a dead unit takes its entry with it.
             "  S.applied = S.applied or setmetatable({}, { __mode = 'k' }) " +
+            "  S.hidRings = S.hidRings or setmetatable({}, { __mode = 'k' }) " +
             "  S.hiddenGhosts = S.hiddenGhosts or setmetatable({}, { __mode = 'k' }) " +
             // The marker on an undeveloped alloy deposit. The table is created
             // once per match and mutated in place as spots are registered, so
@@ -331,11 +337,19 @@ namespace SanctuaryHud.CameraUtils
             // Nothing to hide and never touched: leave the unit alone rather
             // than writing back the state it already has.
             "        if mask ~= 0 or was ~= nil then " +
-            "          for material, ring in pairs(rings) do " +
-            "            if ring.SetEnabled then " +
-            "              local hide = (INTEL[material] and S.intel) or (ATTACK[material] and S.attack) " +
-            "                        or (BUILD[material] and S.build) " +
-            "              ring:SetEnabled(not hide) " +
+            // Only rings in the three sets, only one that is on now is hidden,
+            // and only one hidden here is put back: the game switches rings
+            // off itself (vision, radar, sonar and water vision follow sim
+            // commands), and writing one of those back on would draw it.
+            "          for style, ring in pairs(rings) do " +
+            "            if ring.SetEnabled and ring.GetEnabled and (INTEL[style] or ATTACK[style] or BUILD[style]) then " +
+            "              local hide = (INTEL[style] and S.intel) or (ATTACK[style] and S.attack) " +
+            "                        or (BUILD[style] and S.build) " +
+            "              if hide and not S.hidRings[ring] then " +
+            "                if ring:GetEnabled() then ring:SetEnabled(false) S.hidRings[ring] = true end " +
+            "              elseif not hide and S.hidRings[ring] then " +
+            "                ring:SetEnabled(true) S.hidRings[ring] = nil " +
+            "              end " +
             "            end " +
             "          end " +
             "        end " +
