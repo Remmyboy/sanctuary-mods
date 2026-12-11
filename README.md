@@ -43,7 +43,7 @@ mod builds to `<name>.dll`, and the project link is its source.
 
 | Project | Download | What it does |
 | --- | --- | --- |
-| [SanctuaryHud](SanctuaryHud/) | [**0.22.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/SanctuaryHud-0.22.3) | The mini-map the game doesn't have; economy strip in the game's own style, optionally replacing the built-in panel; SanctuaryUI: the orders row, unit and build card, selection row and build strip docked into one panel in place of the game's bottom panels, all built on the game's own UI canvas; commander widget and alerts; reclaim values and build countdowns over the map; post-game match stats with a FAF-style score and a QUIT button; factory rally points shown, waypoints you can drag, delete and select by, and a factory queue you reorder by dragging; an engineer queue you edit like a factory's, and engineers that keep building when the unit they assist dies or moves on; lobby map list search and filters by players, size and type (handmade, generated, custom); every panel resizable by its corner grip |
+| [SanctuaryHud](SanctuaryHud/) | [**0.22.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/SanctuaryHud-0.22.3) | The mini-map the game doesn't have; economy strip in the game's own style, optionally replacing the built-in panel; SanctuaryUI: the orders row, unit and build card, selection row and build strip docked into one panel in place of the game's bottom panels, all built on the game's own UI canvas; commander widget and alerts; reclaim values and build countdowns over the map; post-game match stats with a FAF-style score and a QUIT button; factory rally points shown, waypoints you can drag, delete and select by, and a factory queue you reorder by dragging; an engineer queue you edit like a factory's, and engineers that keep building when the unit they assist dies or moves on; lobby map list search and filters by players, size and custom maps; every panel resizable by its corner grip |
 | [IdleEngineers](IdleEngineers/) | [**0.7.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/IdleEngineers-0.7.5) | Idle engineers and factories as clickable tiles, in the eco panels' shape, on the game's own UI canvas; resize the panel by its corner grip |
 | [EcoManager](EcoManager/) | [**0.9.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/EcoManager-0.9.5) | BUILD and ALLOY tile panels in FA's shape, on the game's own UI canvas: everything under construction by spend, extractors by tier; an engineer's assist starts an upgrade and holds it paused until an engineer starts building it; resize either panel by its corner grip |
 | [BuildHotkeys](BuildHotkeys/) | [**0.7.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildHotkeys-0.7.1) | One hotkey per *role*, same key every faction, cycling by tier; pause and repeat-build keys; extractor placement that snaps at screen size; any of the game's own hotkeys moved to another key; with BuildSpacing, its spacing on keys or the mouse's side buttons |
@@ -655,26 +655,25 @@ line), since a client's own engine speed need not follow the host's.
 
 **Map list filters** (`MapListFilters`, on by default): a bar above the lobby settings
 screen's map list — a **Search maps** box, a players dropdown, a size dropdown
-(256, 512, …) and a type dropdown (handmade, generated, custom) — and each row
-shows its players and size (`8P  1024`). The dropdowns take any number of
-ticks (2, 3 and 4 players for a 2v2 that might use a 4-player map; 256 and 512
-for a quick game) and read them back as `2-4 players` or `256, 512`.
+(256, 512, …) and a **Custom maps: on/off** switch — and each row shows its
+players and size (`8P  1024`). Both dropdowns take any number of ticks (2, 3
+and 4 players for a 2v2 that might use a 4-player map; 256 and 512 for a quick
+game) and read them back as `2-4 players` or `256, 512`.
 Every word typed in the search must appear in the map's name or folder, with
-punctuation ignored (`drakes` finds `Drake_s_Ravine`, `stripmine` finds
-`Strip_Mine`), and the best matches list first: whole words, then word starts.
-A number matches whole, so `ffa 4` lists the 4-player generated maps before
-any with a 4 in their seed, and `2v2` lists 2v2 maps before 2v2v2v2 ones;
-`gen` or `~` finds the generated maps. The
+punctuation ignored (`drakes` finds `Drake_s_Ravine`, `512_59807` or `59807`
+finds `~TEAM-2v2_Forest_512_59807`), and the best matches list first: whole
+words, then word starts. A number matches whole, so `ffa 4` lists the 4-player
+generated maps before any with a 4 in their seed, and `2v2` lists 2v2 maps
+before 2v2v2v2 ones; `gen` or `~` finds the generated maps. The
 game lists every installed map in one column, which with converted and
 generated maps runs to ~190 rows. Players is the number of spawn markers in the
 `.sanmap`, not the lobby's player limit (the game says 8 for any map it doesn't
 know). Size is the playable area (the rect named `PlayableArea`, else the whole
-terrain), so a 4096 map fenced to its 2048 centre reads 2048. Generated means
-a name starting with `~`, the game's map generator's (73 of them ship with the
-game). Custom means any other map Steam didn't install: the game's depot
-manifest in Steam's `depotcache` lists the maps the build ships. Without it
-custom maps count as handmade. The search lasts the session; the dropdowns
-reset each launch. The headers are read on a background thread at startup
+terrain), so a 4096 map fenced to its 2048 centre reads 2048. Custom means
+any map Steam didn't install: the game's depot manifest in Steam's
+`depotcache` lists the maps the build ships, generated ones included. Without
+it the switch isn't shown. The switch is remembered (`MapListShowsCustomMaps`);
+the search lasts the session; players and size reset each launch. The headers are read on a background thread at startup
 (~0.5 s for 188 maps).
 
 **Right-click cursors** (`RightClickCursors`): the cursor shows what a

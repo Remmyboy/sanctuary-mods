@@ -30,20 +30,24 @@ namespace SanctuaryHud
     // "PlayableArea" that the game fences play into, or the terrain when a map
     // has none; snapped to a power of two, since one shipped map is 1023 wide.
     //
-    // Type: Generated is any map whose name starts with '~', the game's map
-    // generator's (~TEAM-2v2_Forest_512_59807); 73 of them ship with the
-    // game. Custom is any other map Steam didn't install: the game's depot
-    // manifest in Steam's depotcache lists every file of the build in plain
-    // text. Without it (no Steam, a pruned cache) custom maps can't be told
-    // apart and count as handmade, rather than guessing.
+    // Custom is any map Steam didn't install: the game's depot manifest in
+    // Steam's depotcache lists every file of the build in plain text. Without
+    // it (no Steam, a pruned cache) nothing can be told apart, and the custom
+    // switch is left out rather than guessing.
+    //
+    // Generated maps are the ones named with '~' (~TEAM-2v2_Forest_512_59807),
+    // the game's map generator's; 73 of them ship with the game.
     internal static class MapPicker
     {
         internal static ConfigEntry<bool> Enabled;
+        private static ConfigEntry<bool> _cfgShowCustom;
 
         internal static void Bind(ConfigFile config)
         {
             Enabled = config.Bind("QoL", "MapListFilters", true,
-                "Filters above the lobby's map list: a name search box, players, size, and type (handmade, generated, or custom: any other map Steam didn't install).");
+                "Filters above the lobby's map list: a name search box, players, size, and a switch for custom maps (any map Steam didn't install).");
+            _cfgShowCustom = config.Bind("QoL", "MapListShowsCustomMaps", true,
+                "The map list's custom maps switch, remembered between launches.");
         }
 
         internal static void ApplyPatch(Harmony harmony)
@@ -72,13 +76,9 @@ namespace SanctuaryHud
             public MapInfo Info;
             // For the search box: SearchName(path).
             public MapName Name;
-            public int Kind;
             // Where the game put it, to put it back when the search clears.
             public int Order;
         }
-
-        private const int Handmade = 0, Generated = 1, Custom = 2;
-        private static readonly string[] KindNames = { "Handmade", "Generated", "Custom" };
 
         /// A map's name as the search box sees it: lower case, letters and
         /// digits only, so "drakes", "drake's" and "drake_s" all find
@@ -110,6 +110,7 @@ namespace SanctuaryHud
         private static LayoutElement _areaLe;
         private static VerticalLayoutGroup _vlg;
         private static bool _vlgExpand;
+        private static ButtonManager _customBtn;
         private static TMP_InputField _searchBox;
         // What was typed, and its words squeezed like MapName.Compact: every
         // word must appear in the map's name. Lasts the session.
@@ -117,8 +118,6 @@ namespace SanctuaryHud
         private static string[] _search = Array.Empty<string>();
         private static readonly MultiPick _players = new MultiPick("Any players", n => n + " players", " players");
         private static readonly MultiPick _sizes = new MultiPick("Any size", n => n.ToString(System.Globalization.CultureInfo.InvariantCulture), "");
-        private static readonly MultiPick _kinds = new MultiPick("Any type", n => KindNames[n], null);
-
         private static void UpdateMapListPostfix(LobbySettingsInterface __instance, string[] maps)
         {
             try
@@ -149,9 +148,7 @@ namespace SanctuaryHud
                     // row's first OnEnable (Instantiate) has already run.
                     var button = go.GetComponent<ButtonManager>();
                     if (button != null) button.bypassUpdateOnEnable = true;
-                    var name = SearchName(maps[i]);
-                    var kind = IsGenerated(maps[i]) ? Generated : info.Custom ? Custom : Handmade;
-                    _rows.Add(new Row { Go = go, Info = info, Name = name, Kind = kind, Order = i });
+                    _rows.Add(new Row { Go = go, Info = info, Name = SearchName(maps[i]), Order = i });
                     ShowDetails(go, info);
                 }
                 if (sw.ElapsedMilliseconds > 50)
@@ -217,9 +214,32 @@ namespace SanctuaryHud
 
             var lobbyName = LobbyName(ui);
             if (lobbyName != null) _searchBox = CloneSearchBox(lobbyName, height);
-            _players.Dropdown = CloneDropdown(observers, "Players", 220f);
-            _sizes.Dropdown = CloneDropdown(observers, "Size", 180f);
-            _kinds.Dropdown = CloneDropdown(observers, "Type", 230f);
+            _players.Dropdown = CloneDropdown(observers, "Players");
+            _sizes.Dropdown = CloneDropdown(observers, "Size");
+
+            // The Maps header's Filters button, which the game hides: the
+            // same chip, as the custom maps switch.
+            // Front / MainContent / ListPanel.
+            var listPanel = front.parent != null ? front.parent.parent : null;
+            var chip = listPanel != null ? listPanel.Find("Header/Actions/Filters") : null;
+            if (chip != null && _stock != null)
+            {
+                var go = Object.Instantiate(chip.gameObject, _bar.transform, false);
+                go.name = "Custom";
+                ((RectTransform)go.transform).sizeDelta = new Vector2(((RectTransform)go.transform).sizeDelta.x, height);
+                go.SetActive(true);
+                _customBtn = go.GetComponent<ButtonManager>();
+                _customBtn.onClick.RemoveAllListeners();
+                for (var i = 0; i < _customBtn.onClick.GetPersistentEventCount(); i++)
+                    _customBtn.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+                _customBtn.useLocalization = false;
+                _customBtn.Interactable(true);
+                _customBtn.onClick.AddListener(() =>
+                {
+                    _cfgShowCustom.Value = !_cfgShowCustom.Value;
+                    Apply();
+                });
+            }
         }
 
         /// The lobby name box, cloned as a search box: the game's own look,
@@ -294,15 +314,6 @@ namespace SanctuaryHud
                 if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
             return sb.ToString();
         }
-
-        private static string FileName(string mapPath)
-        {
-            var p = mapPath.Replace('\\', '/');
-            var slash = p.LastIndexOf('/');
-            return slash >= 0 ? p.Substring(slash + 1) : p;
-        }
-
-        internal static bool IsGenerated(string mapPath) => FileName(mapPath).StartsWith("~", StringComparison.Ordinal);
 
         /// "Maps/Big_Lake/Big_Lake.sanmap" -> "biglake/biglake", words "big"
         /// and "lake". The file name is what the list shows; the folders still
@@ -417,7 +428,7 @@ namespace SanctuaryHud
             return name.WordEnd[end] || (IsNumber(word) && end < c.Length && char.IsLetter(c[end]));
         }
 
-        private static Michsky.UI.Beam.Dropdown CloneDropdown(Michsky.UI.Beam.Dropdown source, string name, float width)
+        private static Michsky.UI.Beam.Dropdown CloneDropdown(Michsky.UI.Beam.Dropdown source, string name)
         {
             // Cloned under an inactive holder and set up before it wakes: a
             // clone's Awake would add a second Canvas to the item list, which
@@ -439,7 +450,7 @@ namespace SanctuaryHud
                 dd.selectedItemIndex = 0;
                 dd.onValueChanged = new Michsky.UI.Beam.Dropdown.DropdownEvent();
                 var rt = (RectTransform)dd.transform;
-                rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
+                rt.sizeDelta = new Vector2(260f, rt.sizeDelta.y);
                 rt.SetParent(_bar.transform, false);
                 dd.gameObject.SetActive(true);
                 return dd;
@@ -451,9 +462,7 @@ namespace SanctuaryHud
         private static void SetOptions()
         {
             _players.SetOptions(_rows.Select(r => r.Info.Players).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());
-            _sizes.SetOptions(_rows.Select(r => r.Info.Size).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());
-            _kinds.SetOptions(_rows.Select(r => r.Kind).Distinct().OrderBy(n => n).ToArray());
-        }
+            _sizes.SetOptions(_rows.Select(r => r.Info.Size).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());        }
 
         /// A dropdown that ticks any number of values (a 2v2 might use a
         /// 4-spawn map; 256 and 512 maps both suit a quick game). None
@@ -538,10 +547,7 @@ namespace SanctuaryHud
             private string Summary()
             {
                 if (_picked.Count == 0) return _any;
-                var picked = _picked.OrderBy(n => n).ToList();
-                // No unit: names, not numbers, so no ranges.
-                if (_unit == null) return string.Join(", ", picked.Select(_label));
-                var parts = new List<string>();
+                var picked = _picked.OrderBy(n => n).ToList();                var parts = new List<string>();
                 for (var i = 0; i < picked.Count;)
                 {
                     // A run of values that are all on offer, with none missing
@@ -557,6 +563,7 @@ namespace SanctuaryHud
 
         private static void Apply()
         {
+            var showCustom = _stock == null || _cfgShowCustom.Value;
             var shown = false;
             var ranked = new List<(int Rank, Row Row)>(_rows.Count);
             foreach (var row in _rows)
@@ -566,7 +573,7 @@ namespace SanctuaryHud
                 var rank = Rank(row.Name, _search);
                 var show = _players.Shows(info.Players)
                     && _sizes.Shows(info.Size)
-                    && _kinds.Shows(row.Kind)
+                    && (showCustom || !info.Custom)
                     && rank >= 0;
                 ranked.Add((rank, row));
                 if (row.Go.activeSelf == show) continue;
@@ -574,6 +581,11 @@ namespace SanctuaryHud
                 shown |= show;
             }
             if (Reorder(ranked) || shown) RebuildList();
+            if (_customBtn != null)
+            {
+                _customBtn.buttonText = _cfgShowCustom.Value ? "Custom maps: on" : "Custom maps: off";
+                if (_customBtn.gameObject.activeInHierarchy) _customBtn.UpdateUI();
+            }
             if (_list != null) _list.verticalNormalizedPosition = 1f;
         }
 
@@ -637,8 +649,9 @@ namespace SanctuaryHud
             _areaLe = null;
             _bar = null;
             _list = null;
-            _players.Dropdown = _sizes.Dropdown = _kinds.Dropdown = null;
-            _players.Values = _sizes.Values = _kinds.Values = Array.Empty<int>();
+            _players.Dropdown = _sizes.Dropdown = null;
+            _players.Values = _sizes.Values = Array.Empty<int>();
+            _customBtn = null;
             _searchBox = null;
         }
 
