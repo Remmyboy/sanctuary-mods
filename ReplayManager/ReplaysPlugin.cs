@@ -24,7 +24,7 @@ namespace SanctuaryHud.Replays
     // playing. Driving the playback lives in ReplayPlayer; this class is the
     // config, the hotkey, the runtime Lua hooks (economy for every army, the
     // lobby roster for names, observer mode) and the panel.
-    [BepInPlugin("com.sanctuarydb.replaymanager", "Replay Manager", "0.5.4")]
+    [BepInPlugin("com.sanctuarydb.replaymanager", "Replay Manager", "0.5.5")]
     public class ReplaysPlugin : BaseUnityPlugin
     {
         private Harmony _harmony;
@@ -482,7 +482,10 @@ end";
         private void SetFogOverlay(bool on)
         {
             _fogOverlay = on;
-            try { FowRenderer.SetFogOfWarActive(on); }
+            // Through the engine function the client's Lua uses rather than
+            // the renderer behind it: FowRenderer went in build 27277067
+            // (it is MapManager.ChangeFowBlend now), the function stayed.
+            try { EM.Lua.Client.ClientLuaInterface.SetFogOfWarEnabled(on); }
             catch (Exception e) { Logger.LogWarning($"Replays: fog toggle failed: {e.Message}"); }
         }
 

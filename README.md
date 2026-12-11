@@ -48,8 +48,8 @@ mod builds to `<name>.dll`, and the project link is its source.
 | [EcoManager](EcoManager/) | [**0.9.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/EcoManager-0.9.5) | BUILD and ALLOY tile panels in FA's shape, on the game's own UI canvas: everything under construction by spend, extractors by tier; an engineer's assist starts an upgrade and holds it paused until an engineer starts building it; resize either panel by its corner grip |
 | [BuildHotkeys](BuildHotkeys/) | [**0.7.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildHotkeys-0.7.1) | One hotkey per *role*, same key every faction, cycling by tier; pause and repeat-build keys; extractor placement that snaps at screen size; any of the game's own hotkeys moved to another key; with BuildSpacing, its spacing on keys or the mouse's side buttons |
 | [LadderReporter](LadderReporter/) | [**0.6.3**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/LadderReporter-0.6.3) | Reports ranked results; queues for the ladder from the game and launches matchmade games; uploads the match's stats and replay to its SanctuaryDB page and streams your games live to sanctuarydb.net/live if you opt in |
-| [ReplayManager](ReplayManager/) | [**0.5.4**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ReplayManager-0.5.4) | Watch the game's replays fog-free from any seat, with every economy in a table you can sort by any column |
-| [CameraUtilities](CameraUtilities/) | [**0.2.4**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/CameraUtilities-0.2.4) | Switches off icons, range rings, order lines and the UI, and unlocks how far out units are drawn, for cinematics |
+| [ReplayManager](ReplayManager/) | [**0.5.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ReplayManager-0.5.5) | Watch the game's replays fog-free from any seat, with every economy in a table you can sort by any column |
+| [CameraUtilities](CameraUtilities/) | [**0.2.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/CameraUtilities-0.2.5) | Switches off icons, range rings, order lines and the UI, and unlocks how far out units are drawn, for cinematics |
 | [BuildSpacing](BuildSpacing/) | [**0.3.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildSpacing-0.3.0) | Shift + scroll (or keys, with BuildHotkeys) while placing a building spaces out the line you drag, a tile per notch, remembered for every building; warns when power generators and other buildings that explode are closer than their blast reaches |
 | [ModManager](ModManager/) | [**0.18.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ModManager-0.18.0) | Mods page in the menu's side bar and on F8 in a match: mod toggles, one-click updates from the menu, settings (switches, sliders, text) with their descriptions on hover; the lobby's Mods panel where the host picks gameplay mods |
 | [ZoneControl](ZoneControl/) | [**0.5.2**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/ZoneControl-0.5.2) | Gameplay mod: Supreme Commander's Zone Control on the converted Zone Control for FAF 8P V2 map. No commanders and no building; every zone you hold sends you units, and kills buy levels, heroes, artillery and upgrades |
@@ -1570,8 +1570,8 @@ and both views agree.
   (100 world units by default — the panel shows the live camera height next to
   the setting so you can pick one against the shot you're framing). This is
   the rule the game's own `rendering.lua` carries a TODO for.
-- **Intel ranges** — the vision, fog-of-war, radar, sonar, omni and
-  counter-intel rings.
+- **Intel ranges** — the radar, sonar, omni and counter-intel rings. Vision
+  rings stay, because the game draws the fog of war with them.
 - **Attack ranges** — direct, indirect, anti-air, anti-naval and counter.
 - **Build ranges** — build and assist, so a screen full of engineers stops
   drawing circles.

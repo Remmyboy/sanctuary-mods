@@ -28,7 +28,7 @@ namespace SanctuaryHud.CameraUtils
     // the hotkey and the panel. The panel is on a canvas of the mod's own,
     // not the game's HUD canvas: hiding the game's UI switches that canvas
     // off, and the panel is how it comes back.
-    [BepInPlugin("com.sanctuarydb.camerautilities", "Camera Utilities", "0.2.4")]
+    [BepInPlugin("com.sanctuarydb.camerautilities", "Camera Utilities", "0.2.5")]
     public class CameraUtilitiesPlugin : BaseUnityPlugin
     {
         private ConfigEntry<KeyCode> _cfgToggleKey;
@@ -65,7 +65,7 @@ namespace SanctuaryHud.CameraUtils
                 "Camera height below which strategic icons are hidden, in world units, when StrategicIcons is HideWhenClose. The game zooms from about 2 on the deck to a few hundred at full stretch.");
 
             _cfgIntel = Config.Bind("Ranges", "HideIntelRanges", false,
-                "Hide the vision, fog, radar, sonar, omni and counter-intel range rings.");
+                "Hide the radar, sonar, omni and counter-intel range rings. Vision rings stay: the game draws the fog of war with them.");
             _cfgAttack = Config.Bind("Ranges", "HideAttackRanges", false,
                 "Hide the direct, indirect, anti-air, anti-naval and counter-attack range rings.");
             _cfgBuild = Config.Bind("Ranges", "HideBuildRanges", false,
