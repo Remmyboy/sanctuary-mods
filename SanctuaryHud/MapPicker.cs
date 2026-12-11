@@ -442,6 +442,11 @@ namespace SanctuaryHud
                 dd.setHighPriority = false;
                 dd.saveSelected = false;
                 dd.invokeOnEnable = false;
+                // Its Awake would Initialize: rebuild the items with the
+                // game's pick-one-and-close wiring. Awake waits for the clone
+                // to first show, which is after MultiPick wired the items
+                // when the bar is built with the lobby screen hidden.
+                dd.initOnEnable = false;
                 // The header is ours to write (a summary of the ticks), and
                 // carries no item icon. Items are wired in MultiPick.
                 dd.updateOnEnable = false;
@@ -462,7 +467,8 @@ namespace SanctuaryHud
         private static void SetOptions()
         {
             _players.SetOptions(_rows.Select(r => r.Info.Players).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());
-            _sizes.SetOptions(_rows.Select(r => r.Info.Size).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());        }
+            _sizes.SetOptions(_rows.Select(r => r.Info.Size).Where(n => n > 0).Distinct().OrderBy(n => n).ToArray());
+        }
 
         /// A dropdown that ticks any number of values (a 2v2 might use a
         /// 4-spawn map; 256 and 512 maps both suit a quick game). None
@@ -547,7 +553,8 @@ namespace SanctuaryHud
             private string Summary()
             {
                 if (_picked.Count == 0) return _any;
-                var picked = _picked.OrderBy(n => n).ToList();                var parts = new List<string>();
+                var picked = _picked.OrderBy(n => n).ToList();
+                var parts = new List<string>();
                 for (var i = 0; i < picked.Count;)
                 {
                     // A run of values that are all on offer, with none missing
