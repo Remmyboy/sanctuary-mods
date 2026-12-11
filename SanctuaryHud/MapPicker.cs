@@ -71,8 +71,22 @@ namespace SanctuaryHud
         {
             public GameObject Go;
             public MapInfo Info;
-            // Folder and file name, lower case, for the search box.
-            public string Name;
+            // For the search box: Search(path).
+            public MapName Name;
+            // Where the game put it, to put it back when the search clears.
+            public int Order;
+        }
+
+        /// A map's name as the search box sees it: lower case, letters and
+        /// digits only, so "drakes", "drake's" and "drake_s" all find
+        /// "Drake_s_Ravine", and "stripmine" finds "Strip_Mine".
+        internal sealed class MapName
+        {
+            // The file name squeezed ("drakesravine"), then each folder above
+            // it after a '/', which no squeezed word can match across.
+            public string Compact;
+            // Where each of the file name's words starts in Compact.
+            public int[] WordStarts;
         }
 
         // Read once per file version: (full path) -> (length, write time, info).
@@ -92,7 +106,9 @@ namespace SanctuaryHud
         private static bool _vlgExpand;
         private static ButtonManager _customBtn;
         private static TMP_InputField _searchBox;
-        // Every word typed must appear in the map's name; lasts the session.
+        // What was typed, and its words squeezed like MapName.Compact: every
+        // word must appear in the map's name. Lasts the session.
+        private static string _searchText = "";
         private static string[] _search = Array.Empty<string>();
         private static readonly MultiPick _players = new MultiPick("Any players", n => n + " players", " players");
         private static readonly MultiPick _sizes = new MultiPick("Any size", n => n.ToString(System.Globalization.CultureInfo.InvariantCulture), "");
@@ -127,7 +143,7 @@ namespace SanctuaryHud
                     // row's first OnEnable (Instantiate) has already run.
                     var button = go.GetComponent<ButtonManager>();
                     if (button != null) button.bypassUpdateOnEnable = true;
-                    _rows.Add(new Row { Go = go, Info = info, Name = SearchName(maps[i]) });
+                    _rows.Add(new Row { Go = go, Info = info, Name = SearchName(maps[i]), Order = i });
                     ShowDetails(go, info);
                 }
                 if (sw.ElapsedMilliseconds > 50)
@@ -248,7 +264,12 @@ namespace SanctuaryHud
                 manager.processSubmit = false;
                 manager.clearOnSubmit = false;
             }
+            // Any character typed goes in: the lobby name's own rules (its
+            // validation, or a validator) would drop some.
             field.contentType = TMP_InputField.ContentType.Standard;
+            field.characterValidation = TMP_InputField.CharacterValidation.None;
+            field.inputValidator = null;
+            field.onValidateInput = null;
             field.lineType = TMP_InputField.LineType.SingleLine;
             field.characterLimit = 40;
             // Every label but the typed text: the placeholder and Beam's
@@ -261,32 +282,75 @@ namespace SanctuaryHud
                         loc.enabled = false;
                 label.text = "Search maps";
             }
-            field.SetTextWithoutNotify(string.Join(" ", _search));
+            field.SetTextWithoutNotify(_searchText);
             field.onValueChanged.AddListener(text =>
             {
-                _search = (text ?? "").ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                _searchText = text ?? "";
+                var words = new List<string>();
+                foreach (var w in _searchText.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var c = Squeeze(w);
+                    if (c.Length > 0) words.Add(c);
+                }
+                _search = words.ToArray();
                 Apply();
             });
             go.SetActive(true);
             return field;
         }
 
-        /// "Maps/Generated/Big Lake.sanmap" -> "generated/big lake".
-        private static string SearchName(string mapPath)
+        /// Lower case letters and digits only: "Drake's_Ravine" -> "drakesravine".
+        private static string Squeeze(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length);
+            foreach (var ch in s)
+                if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+            return sb.ToString();
+        }
+
+        /// "Maps/Generated/Big_Lake/Big_Lake.sanmap" -> "biglake/biglake/generated",
+        /// words at 0 and 3. The file name is what the list shows; the
+        /// folders still match, so a folder of custom maps can be searched.
+        internal static MapName SearchName(string mapPath)
         {
             var p = mapPath.Replace('\\', '/');
             if (p.StartsWith("Maps/", StringComparison.OrdinalIgnoreCase)) p = p.Substring(5);
             if (p.EndsWith(".sanmap", StringComparison.OrdinalIgnoreCase)) p = p.Substring(0, p.Length - 7);
-            return p.Replace('_', ' ').ToLowerInvariant();
+            var parts = p.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            var file = parts.Length > 0 ? parts[parts.Length - 1] : p;
+
+            var sb = new System.Text.StringBuilder(p.Length);
+            var starts = new List<int>();
+            var inWord = false;
+            for (var i = 0; i < file.Length; i++)
+            {
+                var ch = file[i];
+                if (!char.IsLetterOrDigit(ch)) { inWord = false; continue; }
+                // A new word after a separator, and at camel case: "BigLake".
+                if (!inWord || (char.IsUpper(ch) && i > 0 && char.IsLower(file[i - 1])))
+                    starts.Add(sb.Length);
+                inWord = true;
+                sb.Append(char.ToLowerInvariant(ch));
+            }
+            for (var i = parts.Length - 2; i >= 0; i--)
+                sb.Append('/').Append(Squeeze(parts[i]));
+            return new MapName { Compact = sb.ToString(), WordStarts = starts.ToArray() };
         }
 
-        private static bool Matches(string name)
+        /// -1 if the name lacks a word typed; else 0 when the name starts
+        /// with the first word, 1 when one of its words does, 2 when it's
+        /// only inside one, for the best matches to list first.
+        internal static int Rank(MapName name, string[] search)
         {
-            if (_search.Length == 0) return true;
-            if (name == null) return false;
-            foreach (var word in _search)
-                if (name.IndexOf(word, StringComparison.Ordinal) < 0) return false;
-            return true;
+            if (search.Length == 0) return 0;
+            if (name == null) return -1;
+            foreach (var word in search)
+                if (name.Compact.IndexOf(word, StringComparison.Ordinal) < 0) return -1;
+            var first = search[0];
+            if (name.Compact.StartsWith(first, StringComparison.Ordinal)) return 0;
+            foreach (var start in name.WordStarts)
+                if (string.CompareOrdinal(name.Compact, start, first, 0, first.Length) == 0) return 1;
+            return 2;
         }
 
         private static Michsky.UI.Beam.Dropdown CloneDropdown(Michsky.UI.Beam.Dropdown source, string name)
@@ -428,25 +492,50 @@ namespace SanctuaryHud
         {
             var showCustom = _stock == null || _cfgShowCustom.Value;
             var shown = false;
+            var ranked = new List<(int Rank, Row Row)>(_rows.Count);
             foreach (var row in _rows)
             {
                 if (row.Go == null) continue;
                 var info = row.Info;
+                var rank = Rank(row.Name, _search);
                 var show = _players.Shows(info.Players)
                     && _sizes.Shows(info.Size)
                     && (showCustom || !info.Custom)
-                    && Matches(row.Name);
+                    && rank >= 0;
+                ranked.Add((rank, row));
                 if (row.Go.activeSelf == show) continue;
                 row.Go.SetActive(show);
                 shown |= show;
             }
-            if (shown) RebuildList();
+            if (Reorder(ranked) || shown) RebuildList();
             if (_customBtn != null)
             {
                 _customBtn.buttonText = _cfgShowCustom.Value ? "Custom maps: on" : "Custom maps: off";
                 if (_customBtn.gameObject.activeInHierarchy) _customBtn.UpdateUI();
             }
             if (_list != null) _list.verticalNormalizedPosition = 1f;
+        }
+
+        /// Best matches first, the game's order within each; the game's
+        /// order again once the search is cleared. Rows only move under the
+        /// list's content: each keeps its own click (the map's path). True
+        /// if any row moved.
+        private static bool Reorder(List<(int Rank, Row Row)> ranked)
+        {
+            ranked.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : a.Row.Order.CompareTo(b.Row.Order));
+            var inOrder = true;
+            var last = -1;
+            foreach (var r in ranked)
+            {
+                var at = r.Row.Go.transform.GetSiblingIndex();
+                if (at < last) { inOrder = false; break; }
+                last = at;
+            }
+            if (inOrder) return false;
+            // The game's old rows may still be under the content until the
+            // end of the frame (Destroy), so move to the end, not to an index.
+            foreach (var r in ranked) r.Row.Go.transform.SetAsLastSibling();
+            return true;
         }
 
         /// What each re-shown row's LayoutFix did, once for all of them: the
