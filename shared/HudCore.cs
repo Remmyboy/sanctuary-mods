@@ -262,9 +262,10 @@ namespace SanctuaryHud
                     float py = Convert.ToSingle(t.GetField("y").GetValue(f4));
                     float pw = Convert.ToSingle(t.GetField("z").GetValue(f4));
                     float ph = Convert.ToSingle(t.GetField("w").GetValue(f4));
-                    // The source .dds icons are stored top-down, so sample with
-                    // a negative height to flip them the right way up for GUI.
-                    uvs.Add(new Rect(px / aw, (py + ph) / ah, pw / aw, -ph / ah));
+                    // The atlas is built by Texture2D.PackTextures from
+                    // imported textures, so it is already bottom-up like any
+                    // Unity texture: sample it as is.
+                    uvs.Add(new Rect(px / aw, py / ah, pw / aw, ph / ah));
                 }
                 _iconUvRects = uvs;
                 _log.LogInfo($"Strategic icon atlas: {_iconAtlas.width}x{_iconAtlas.height}, {uvs.Count} rects.");
