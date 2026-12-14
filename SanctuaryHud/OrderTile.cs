@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SanctuaryUI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -27,6 +28,8 @@ namespace SanctuaryHud
         private Button _button;
         private LayoutElement _layout;
         private TooltipTrigger _tooltip;
+        /// The order's hotkey, in the bottom-right corner; made on first use.
+        private TextMeshProUGUI _key, _keyShadow;
         /// The game lays its buttons in 80-unit grid cells (the prefab's root
         /// is 100, its art overhanging), so the clone takes the cell, not the
         /// root, and the art draws at the size it does on the game's panel.
@@ -90,8 +93,9 @@ namespace SanctuaryHud
         private Button _sourceButton;
         private bool _sourceHasTooltip;
 
-        internal void Mirror(OrderButtonElement source, string caption)
+        internal void Mirror(OrderButtonElement source, string caption, string hotkey = null)
         {
+            ShowKey(hotkey);
             if (source != _source)
             {
                 _source = source;
@@ -125,6 +129,47 @@ namespace SanctuaryHud
                 Destroy(_tooltip);
                 _tooltip = null;
             }
+        }
+
+        private void ShowKey(string hotkey)
+        {
+            var show = !string.IsNullOrEmpty(hotkey);
+            if (_key == null)
+            {
+                if (!show) return;
+                // A black copy a little down and right, so the white letter
+                // reads over any of the orders' colours. Not TMP's outline:
+                // setting it copies the game font's material, which tints the
+                // text blue.
+                _keyShadow = KeyText("Hotkey shadow", new Color(0f, 0f, 0f, 0.9f), new Vector2(-4f, 2f));
+                _key = KeyText("Hotkey", Color.white, new Vector2(-6f, 4f));
+            }
+            if (_key.gameObject.activeSelf != show)
+            {
+                _key.gameObject.SetActive(show);
+                _keyShadow.gameObject.SetActive(show);
+            }
+            if (show)
+            {
+                if (_key.transform.GetSiblingIndex() != transform.childCount - 1)
+                {
+                    _keyShadow.transform.SetAsLastSibling();
+                    _key.transform.SetAsLastSibling();
+                }
+                HudCanvas.SetText(_keyShadow, hotkey);
+                HudCanvas.SetText(_key, hotkey);
+            }
+        }
+
+        private TextMeshProUGUI KeyText(string name, Color colour, Vector2 offset)
+        {
+            var text = HudCanvas.Text(transform, name, 20f, colour, TextAlignmentOptions.BottomRight, FontStyles.Bold);
+            var rt = text.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = new Vector2(Cell - 8f, 26f);
+            text.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            return text;
         }
 
         // ---- the glyph without the glow ------------------------------------------

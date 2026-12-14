@@ -148,9 +148,11 @@ thin dividers where pieces meet.
   and dims the ones that don't apply. The row shows only the buttons the game
   has enabled for the selection, and with `HideUnwiredOrders` (on by default)
   leaves out the ones that are right-clicks and hotkeys anyway (move, attack,
-  patrol, assist, repair, capture, harvest), so a factory gets pause, repeat
-  build and stop, a submarine submerge and stop, a transport load, unload and
-  stop. `FixOrderButtons` (on by default) repairs the game's own Stop button,
+  assist, repair, capture, harvest), so a factory gets pause, repeat build and
+  stop, a submarine submerge and stop, a transport load, unload and stop, and
+  anything that moves patrol (Alt+P, no right-click). With `OrderHotkeys` (on
+  by default) each button shows its key in the corner, read from the game's
+  live bindings, so a key moved with Build Hotkeys shows where it is now. `FixOrderButtons` (on by default) repairs the game's own Stop button,
   which does nothing in 0.0.1.22, and gives transports a Load button: click
   it, then one of your units to pick it up. Each button is a clone of the game's own — its dashed plate in the
   order's colour, its icon, and the frame its glow shader lights while the
@@ -675,18 +677,6 @@ any map Steam didn't install: the game's depot manifest in Steam's
 it the switch isn't shown. The switch is remembered (`MapListShowsCustomMaps`);
 the search lasts the session; players and size reset each launch. The headers are read on a background thread at startup
 (~0.5 s for 188 maps).
-
-**Right-click cursors** (`RightClickCursors`): the cursor shows what a
-right-click there would do — a sword for attack-move (with Alt held), a
-crosshair for attack, an open hand for assist, a wrench for repair (which also
-resumes a half-built structure), a pickaxe for reclaim, a fist for capture —
-and the pack's plain arrow for a move and everywhere else over the map. The
-UI, the pause menu and the Mods page keep the normal cursor. The game never changes its cursor, so without this there
-is no telling whether a right-click on a frame will assist it or finish
-building it. It runs the same decision the game's right-click handler makes,
-from the same inputs, every frame. The cursors are from Kenney's
-[Cursor Pack](https://kenney.nl/assets/cursor-pack) (CC0), embedded in the DLL
-and scaled to the screen: 32 pixels at 1080p, 48 at 1440p, 64 at 4K.
 
 **Factory rally points you can see.** Right-clicking the ground with a factory
 selected sets where its units go, but the game keeps that point on the host

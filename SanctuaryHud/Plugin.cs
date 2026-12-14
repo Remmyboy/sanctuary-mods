@@ -183,7 +183,6 @@ namespace SanctuaryHud
             CommanderGuard.Bind(Config);
 
             // Extras for the game's own controls, all off until switched on.
-            CursorHint.Bind(Config);
             Waypoints.Bind(Config);
             OrderFixes.Bind(Config);
             OrderButtons.Bind(Config);
@@ -288,7 +287,6 @@ namespace SanctuaryHud
                 yield return ("CompleteToasts", label + "Upgraded", StructureAlerts, label + "Upgraded");
             }
             // The QoL settings as first named, before release.
-            yield return ("QoL", "RightClickHint", "QoL", "RightClickCursors");
             yield return ("QoL", "GrabPixels", "QoL", "WaypointGrabPixels");
             yield return ("QoL", "QueueDragReorder", "QoL", "ReorderQueueByDragging");
             yield return ("QoL", "ShowClock", "QoL", "ShowMatchClock");
@@ -317,7 +315,6 @@ namespace SanctuaryHud
                 Waypoints.Shutdown();
                 OrderFixes.Shutdown();
                 OrderButtons.Shutdown();
-                CursorHint.Shutdown();
                 CommanderGuard.Shutdown();
                 MatchStats.Shutdown();
                 MapPicker.Shutdown();
@@ -396,7 +393,6 @@ namespace SanctuaryHud
             OrderFixes.Tick();
             OrderButtons.Tick();
             GameClock.Tick();
-            CursorHint.Tick();
             CommanderGuard.Tick();
             MatchStats.Tick();
 

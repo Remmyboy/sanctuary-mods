@@ -24,7 +24,7 @@ namespace SanctuaryHud
     // passing it every click so whatever Lua hung on it runs unchanged.
     internal static class OrdersBar
     {
-        internal static ConfigEntry<bool> Enabled, HideInert;
+        internal static ConfigEntry<bool> Enabled, HideInert, ShowKeys;
 
         internal static void Bind(ConfigFile config)
         {
@@ -35,6 +35,9 @@ namespace SanctuaryHud
                 "Keep the row short: leave out move, attack, attack move, assist, repair, capture and harvest, which are " +
                 "right-clicks and hotkeys anyway (harvest does nothing yet). Stop, patrol, load, unload and the toggles — submerge, " +
                 "pause, repeat build, shield, intel, production — stay.");
+            ShowKeys = config.Bind("BottomPanels", "OrderHotkeys", true,
+                "Show each order's hotkey in the corner of its button in the orders row. Read from the game's live key bindings, " +
+                "so a key moved with Build Hotkeys shows where it is now.");
         }
 
         // ---- the game's panel -------------------------------------------------
@@ -71,6 +74,7 @@ namespace SanctuaryHud
                 Describe(panel);
             }
             _conceal.Apply(want ? panel : null);
+            if (want && panel != null && ShowKeys.Value) OrderKeys.Poll();
             try
             {
                 SyncRow(want ? panel : null);
@@ -400,7 +404,9 @@ namespace SanctuaryHud
                 for (var i = 0; i < _used && i < _tiles.Count && i < buttons.Count; i++)
                 {
                     var button = buttons[i];
-                    if (_tiles[i] != null) _tiles[i].Mirror(button.Element, button.Active ? button.Name.LabelOn : button.Name.Label);
+                    if (_tiles[i] != null)
+                        _tiles[i].Mirror(button.Element, button.Active ? button.Name.LabelOn : button.Name.Label,
+                            ShowKeys.Value ? OrderKeys.For(button.Name.Key) : null);
                 }
                 if (_dirty)
                 {
