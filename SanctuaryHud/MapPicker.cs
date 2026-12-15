@@ -819,7 +819,10 @@ namespace SanctuaryHud
                 var steamapps = engine.Parent?.Parent?.Parent;
                 if (steamapps == null) return;
                 var appIdFile = Path.Combine(engine.FullName, "steam_appid.txt");
-                var appId = File.Exists(appIdFile) ? File.ReadAllText(appIdFile).Trim() : DefaultAppId;
+                // Digits only: the game's file has been seen ending "\n\0",
+                // and a NUL in the path throws "Illegal characters in path".
+                var appId = File.Exists(appIdFile) ? Regex.Match(File.ReadAllText(appIdFile), @"\d+").Value : "";
+                if (appId.Length == 0) appId = DefaultAppId;
                 var acf = Path.Combine(steamapps.FullName, $"appmanifest_{appId}.acf");
                 if (!File.Exists(acf))
                 {
