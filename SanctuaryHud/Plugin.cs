@@ -27,7 +27,7 @@ namespace SanctuaryHud
     // fallback are their own mods in this monorepo; the plumbing they share
     // with this one (economy stream, ECS poll, Lua bridge) lives in
     // shared\HudCore.cs and is compiled into each mod that needs it.
-    [BepInPlugin("com.sanctuarydb.hud", "SanctuaryDB HUD", "0.23.1")]
+    [BepInPlugin("com.sanctuarydb.hud", "SanctuaryDB HUD", "0.24.0")]
     public class SanctuaryHudPlugin : BaseUnityPlugin
     {
         private Harmony _harmony;
@@ -190,6 +190,7 @@ namespace SanctuaryHud
             QueueReorder.Bind(Config);
             GameClock.Bind(Config);
             MapPicker.Bind(Config);
+            SantaHats.Bind(Config);
 
             // Every Bind has run by now, and the file is this mod's alone, so
             // whatever is still unclaimed is a setting no version reads any
@@ -318,6 +319,7 @@ namespace SanctuaryHud
                 CommanderGuard.Shutdown();
                 MatchStats.Shutdown();
                 MapPicker.Shutdown();
+                SantaHats.Shutdown();
                 HudCanvas.Destroy();
             }
             finally
@@ -342,8 +344,29 @@ namespace SanctuaryHud
         private static int _meterFrames;
         private static float _meterNext;
 
+        // The hats read the game's render world by name: guarded here, since a
+        // member a patch removed throws as the callee is compiled.
+        private static bool _hatsBroken;
+        private static void GuardedHats(bool tick)
+        {
+            if (_hatsBroken) return;
+            try
+            {
+                if (tick) SantaHats.Tick();
+                else SantaHats.Draw();
+            }
+            catch (Exception e)
+            {
+                _hatsBroken = true;
+                _log.LogWarning($"Santa hats are off, something they need is missing: {e}");
+            }
+        }
+
         private void LateUpdate()
         {
+            _swUpdate.Start();
+            GuardedHats(tick: false);
+            _swUpdate.Stop();
             _meterFrames++;
             if (Time.realtimeSinceStartup < _meterNext) return;
             _meterNext = Time.realtimeSinceStartup + 10f;
@@ -395,6 +418,7 @@ namespace SanctuaryHud
             GameClock.Tick();
             CommanderGuard.Tick();
             MatchStats.Tick();
+            GuardedHats(tick: true);
 
             // The built-in readouts only go while the strip is standing in for
             // them: overlay on, in a match, option set. Anything else restores.

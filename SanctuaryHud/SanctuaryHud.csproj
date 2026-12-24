@@ -23,4 +23,9 @@
     <Compile Include="..\shared\**\*.cs" Link="shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The Santa hat (SantaHats.cs): mesh, textures, where it sits on each unit. -->
+  <ItemGroup>
+    <EmbeddedResource Include="hats\*" LogicalName="hats.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

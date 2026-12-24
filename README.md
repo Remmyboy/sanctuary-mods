@@ -43,7 +43,7 @@ mod builds to `<name>.dll`, and the project link is its source.
 
 | Project | Download | What it does |
 | --- | --- | --- |
-| [SanctuaryHud](SanctuaryHud/) | [**0.23.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/SanctuaryHud-0.23.1) | The mini-map the game doesn't have; economy strip in the game's own style, optionally replacing the built-in panel; SanctuaryUI: the orders row, unit and build card, selection row and build strip docked into one panel in place of the game's bottom panels, all built on the game's own UI canvas; commander widget and alerts; reclaim values and build countdowns over the map; post-game match stats with a FAF-style score and a QUIT button; factory rally points shown, waypoints you can drag, delete and select by, and a factory queue you reorder by dragging; an engineer queue you edit like a factory's, and engineers that keep building when the unit they assist dies or moves on; lobby map list search and filters by players, size and custom maps; every panel resizable by its corner grip |
+| [SanctuaryHud](SanctuaryHud/) | [**0.24.0**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/SanctuaryHud-0.24.0) | The mini-map the game doesn't have; economy strip in the game's own style, optionally replacing the built-in panel; SanctuaryUI: the orders row, unit and build card, selection row and build strip docked into one panel in place of the game's bottom panels, all built on the game's own UI canvas; commander widget and alerts; reclaim values and build countdowns over the map; post-game match stats with a FAF-style score and a QUIT button; factory rally points shown, waypoints you can drag, delete and select by, and a factory queue you reorder by dragging; an engineer queue you edit like a factory's, and engineers that keep building when the unit they assist dies or moves on; lobby map list search and filters by players, size and custom maps; every panel resizable by its corner grip; and, for Christmas, a Santa hat on every unit |
 | [IdleEngineers](IdleEngineers/) | [**0.7.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/IdleEngineers-0.7.5) | Idle engineers and factories as clickable tiles, in the eco panels' shape, on the game's own UI canvas; resize the panel by its corner grip |
 | [EcoManager](EcoManager/) | [**0.9.5**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/EcoManager-0.9.5) | BUILD and ALLOY tile panels in FA's shape, on the game's own UI canvas: everything under construction by spend, extractors by tier; an engineer's assist starts an upgrade and holds it paused until an engineer starts building it; resize either panel by its corner grip |
 | [BuildHotkeys](BuildHotkeys/) | [**0.7.1**](https://github.com/Remmyboy/sanctuary-mods/releases/tag/BuildHotkeys-0.7.1) | One hotkey per *role*, same key every faction, cycling by tier; pause and repeat-build keys; extractor placement that snaps at screen size; any of the game's own hotkeys moved to another key; with BuildSpacing, its spacing on keys or the mouse's side buttons |
@@ -654,6 +654,18 @@ speed (`12:34   1.5×`, or `PAUSED`), under the menu buttons in the middle of
 the economy strip, where the game's version line was. The game has no clock.
 The speed is the one the host last announced (its "Speed changed to …" log
 line), since a client's own engine speed need not follow the host's.
+
+**Santa hats** (`Festive · SantaHats`, **on** by default): a Santa hat on every
+unit whose model you can see, yours and everyone else's, on your screen only.
+The mod draws them itself (`Graphics.RenderMeshInstanced`, on a copy of one of
+the game's prop materials) rather than adding a game prefab, since prefab ids
+are handed out in lockstep and one more would desync the match. Lua lists the
+units a few times a second; where each hat goes and whether it shows are read
+from the render world every frame, and it shows only while the game draws the
+unit's own model, so a hat never gives away a unit in the fog. Where the hat
+sits on each unit is `SanctuaryHud/hats/placements.txt`, on the head or turret
+bone where there is one; a unit not listed wears it on top of its collision
+box. About 0.4 ms a frame with 500 units.
 
 **Map list filters** (`MapListFilters`, on by default): a bar above the lobby settings
 screen's map list — a **Search maps** box, a players dropdown, a size dropdown
